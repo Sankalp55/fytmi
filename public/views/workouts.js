@@ -1,0 +1,136 @@
+import { h, api, field, weight, weightNumber, number, unit, toUser, dateShort, weekdayShort } from '../lib/ui.js';
+import { barChart, lineChart } from '../lib/charts.js';
+import { setsText } from '../lib/forms.js';
+import { workoutDialog } from '../lib/workout-form.js';
+
+const PAGE = 20;
+let shown = PAGE;
+
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A date that never breaks over two lines. */
+const on = (d, today) => dateShort(d, today).replaceAll(' ', '\u00a0');
+const monthName = (d, today) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { month: 'long', ...(d.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) });
+
+function weekSection({ workouts, weeks }, goal, today) {
+  const week = weeks.at(-1);
+  const target = goal?.workouts_per_week;
+  const left = target ? target - week.trained : 0;
+  const logged = workouts.filter((w) => w.date >= week.start && w.date <= week.end).length;
+  return h('section', { class: 'card workouts-split', 'aria-labelledby': 'wk-week' },
+    h('div', { class: 'stack' },
+      h('h2', { id: 'wk-week' }, 'This week'),
+      h('div', { class: 'workouts-count' }, h('span', { class: 'huge' }, week.trained), h('span', { class: 'unit' }, target ? `of ${plural(target, 'workout')}` : week.trained === 1 ? 'workout' : 'workouts')),
+      target && h('p', { class: 'muted prose' }, left > 0 ? `${left} more by Sunday to reach your goal.` : 'You reached your goal for this week.'),
+      logged > week.trained && h('p', { class: 'muted small' }, 'Two workouts on the same day count as one.')),
+    h('div', { class: 'stack' },
+      h('h3', {}, 'Workouts in the last 12 weeks'),
+      barChart({
+        label: 'Workouts in each of the last 12 weeks', color: 'var(--training)', measure: 'Workouts', height: 190,
+        items: weeks.map((w, i) => ({ label: dateShort(w.start), full: i === weeks.length - 1 ? 'This week' : `Week from ${dateShort(w.start, today)}`, value: w.trained })),
+        format: (v, axis) => (axis ? (Number.isInteger(v) ? String(v) : '') : plural(v, 'workout')),
+        ref: target && { value: target, label: `Your goal, ${target}` },
+      })));
+}
+
+function strengthSection({ lifts, weeks }, ctx) {
+  const { goal, today } = ctx.state;
+  if (!lifts.length) {
+    return h('section', { class: 'card', 'aria-labelledby': 'wk-strength' }, h('h2', { id: 'wk-strength' }, 'Strength'),
+      h('p', { class: 'empty' }, 'Add an exercise with weight and up to 12 reps in a set. You’ll see here how your strength changes.'));
+  }
+  const asked = ctx.params.get('lift') ?? (goal?.kind === 'strength' ? goal.lift_name : '');
+  const lift = lifts.find((l) => same(l.name, asked)) ?? lifts[0];
+  const { best, latest, first, points } = lift;
+  const since = `your first time, on ${on(first.date, today)}`;
+  const target = goal?.kind === 'strength' && same(goal.lift_name, lift.name) ? goal.lift_target_kg : null;
+  // Your best, as on Today and Progress: since the goal began, or in the last 12 weeks. A light day doesn't lower it.
+  const now = points.filter((p) => p.date >= (target ? goal.start_date : weeks[0].start)).reduce((a, b) => (a && a.est >= b.est ? a : b), null) ?? best;
+  const moved = Number(weightNumber(now.est)) - Number(weightNumber(first.est)); // on the numbers shown, as on Progress
+  const pick = async (e) => {
+    await ctx.go(`/workouts?lift=${encodeURIComponent(e.target.value)}`, { replace: true });
+    document.querySelector('.workouts-lift select')?.focus({ preventScroll: true });
+  };
+  return h('section', { class: 'card workouts-split', 'aria-labelledby': 'wk-strength' },
+    h('div', { class: 'stack' },
+      h('h2', { id: 'wk-strength' }, 'Strength'),
+      h('div', { class: 'workouts-lift' }, field('Exercise', { options: lifts.map((l) => [l.name, l.name]), value: lift.name, onchange: pick })),
+      h('div', { class: 'stack-s' }, h('div', { class: 'muted' }, 'Estimated max'), h('div', { class: 'big' }, weight(now.est)),
+        h('p', { class: 'muted small' }, `The most you could lift once, worked out from your sets on ${on(now.date, today)}.`)),
+      h('p', { class: 'prose' }, points.length === 1 ? 'This was your first time. Do it again to see a change.'
+        : Math.abs(moved) < 0.05 ? `The same as ${since}.` : `${moved > 0 ? 'Up' : 'Down'} ${number(Math.abs(moved), 1)} ${unit.weight} since ${since}.`),
+      h('p', { class: 'prose' }, `Best set: ${plural(best.reps, 'rep')} at ${weight(best.kg, unit.imperial ? 1 : 2)} on ${on(best.date, today)}.`)),
+    h('div', { class: 'stack' },
+      h('h3', {}, `${lift.name}, estimated max`),
+      lineChart({
+        label: `${lift.name}, estimated max from ${weight(first.est)} on ${dateShort(first.date, today)} to ${weight(latest.est)} on ${dateShort(latest.date, today)}`,
+        series: [{ name: 'Estimated max', color: 'var(--training)', points: points.map((p) => ({ date: p.date, y: toUser.weight(p.est) })) }],
+        ref: target && { value: toUser.weight(target), label: `Your goal, ${weight(target)}` },
+        format: (v, axis) => `${Math.round(v * 10) / 10}${axis ? '' : ` ${unit.weight}`}`, today, height: 250,
+      })));
+}
+
+function entry(w, today, again, edit) {
+  const facts = [w.minutes && `${w.minutes} min`, w.effort && `felt ${w.effort} out of 10`].filter(Boolean).join(', ');
+  const which = `${w.name}, ${dateShort(w.date, today)}`;
+  return h('li', { class: 'workouts-entry', 'data-id': w.id },
+    h('div', { class: 'stack-s', style: { gap: '2px' } },
+      h('h4', {}, w.name),
+      h('div', { class: 'muted' }, `${weekdayShort(w.date)} ${dateShort(w.date)}`),
+      facts && h('div', { class: 'muted small' }, facts)),
+    h('div', { class: 'workouts-did' },
+      w.exercises.map((e) => h('div', {}, h('span', {}, e.name), h('span', { class: 'num' }, setsText(e.sets).replaceAll(' × ', '\u00a0×\u00a0')))),
+      w.note && h('p', { class: 'muted prose' }, w.note)),
+    h('div', { class: 'workouts-do' },
+      h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Do this again: ${which}`, onclick: () => again(w) }, 'Do this again'),
+      h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change ${which}`, onclick: () => edit(w) }, 'Change')));
+}
+
+export default {
+  title: 'Workouts',
+  async load() {
+    const [training, progress] = await Promise.all([api('GET', '/api/workouts'), api('GET', '/api/progress')]);
+    return { ...training, lifts: progress.lifts, weeks: progress.weeks };
+  },
+  render(data, ctx) {
+    const { workouts, exercises } = data;
+    const { goal, today } = ctx.state;
+    const names = [...new Set(workouts.map((w) => w.name))];
+    const open = (extra) => workoutDialog({ today, exercises, names, ...extra });
+    const add = () => h('button', { type: 'button', class: 'btn main-action', onclick: () => open() }, 'Add workout');
+
+    if (!workouts.length) {
+      return h('div', { class: 'view' }, h('div', { class: 'page-head' }, h('h1', {}, 'Workouts')),
+        h('section', { class: 'card', 'aria-label': 'No workouts yet' },
+          h('p', { class: 'prose' }, 'Your workouts will be here, with the exercises, sets and weights you did. After a few, you’ll see your strength change over time.'),
+          goal && h('p', { class: 'muted' }, `Your goal is ${plural(goal.workouts_per_week, 'workout')} a week.`),
+          h('div', { class: 'row' }, add(), h('button', { type: 'button', class: 'btn', onclick: () => ctx.ask('Today I trained ') }, 'Tell the agent instead'))));
+    }
+
+    /** Shows older workouts and moves the focus to the first of them, so the keyboard carries on from there. */
+    const more = async () => {
+      const at = shown;
+      shown += PAGE;
+      await ctx.go(location.pathname + location.search, { replace: true });
+      document.querySelectorAll('.workouts-entry')[at]?.querySelector('button').focus({ preventScroll: true });
+    };
+
+    const months = [];
+    for (const w of workouts.slice(0, shown)) {
+      const key = w.date.slice(0, 7);
+      if (months.at(-1)?.key !== key) months.push({ key, list: [] });
+      months.at(-1).list.push(w);
+    }
+    return h('div', { class: 'view' },
+      h('div', { class: 'page-head' }, h('h1', {}, 'Workouts'), add()),
+      weekSection(data, goal, today),
+      strengthSection(data, ctx),
+      h('h2', { style: { 'margin-top': '12px' } }, 'All your workouts'),
+      months.map(({ key, list }) => h('section', { class: 'workouts-month', 'aria-label': monthName(list[0].date, today) },
+        h('div', { class: 'row between' }, h('h3', {}, monthName(list[0].date, today)), h('span', { class: 'muted small' }, plural(workouts.filter((w) => w.date.startsWith(key)).length, 'workout'))),
+        h('ul', { class: 'card' }, list.map((w) => entry(w, today, (copyFrom) => open({ copyFrom }), (workout) => open({ workout })))))),
+      workouts.length > shown && h('div', { class: 'workouts-more' },
+        h('button', { type: 'button', class: 'btn', onclick: more }, 'Show more'),
+        h('span', { class: 'muted' }, `${shown} of ${workouts.length} shown`)));
+  },
+};

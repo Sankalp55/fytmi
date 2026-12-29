@@ -1,0 +1,12 @@
+{
+  "name": "fytmi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private fitness tracker that runs on your Mac, with a Claude agent that logs what you tell it.",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  }
+}

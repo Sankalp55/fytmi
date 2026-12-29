@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Stands in for the Claude CLI in the tests, so no test ever uses a real account.
+// The first word of the message says how to behave. It has no .mjs ending so that node --test doesn't run it as a test.
+import { spawn } from 'node:child_process';
+import { writeSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+setTimeout(() => process.exit(9), 12000); // never outlive the tests
+let prompt = '';
+for await (const c of process.stdin.setEncoding('utf8')) prompt += c;
+const message = /<message>\n([\s\S]*)\n<\/message>$/.exec(prompt)?.[1] ?? '';
+const what = message.split(/\s/, 1)[0];
+const rest = message.slice(what.length + 1);
+const args = process.argv.slice(2);
+
+const line = (m) => writeSync(1, `${typeof m === 'string' ? m : JSON.stringify(m)}\n`);
+const event = (e) => line({ type: 'stream_event', event: e });
+const say = (text) => { event({ type: 'content_block_start', content_block: { type: 'text' } }); for (const part of text.match(/[\s\S]{1,7}/g) ?? []) event({ type: 'content_block_delta', delta: { type: 'text_delta', text: part } }); };
+const done = (result = '') => line({ type: 'result', subtype: 'success', is_error: false, result });
+const fail = (result, code = 1) => { line({ type: 'result', subtype: 'success', is_error: true, result }); process.exit(code); };
+
+/** Uses the tools the way the real program does: starts the server from --mcp-config and calls them. */
+async function useTools(calls) {
+  const { command, args: a, env } = JSON.parse(args[args.indexOf('--mcp-config') + 1]).mcpServers.repbook;
+  const mcp = spawn(command, a, { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const answers = createInterface({ input: mcp.stdout })[Symbol.asyncIterator]();
+  for (const [i, [name, input]] of calls.entries()) {
+    event({ type: 'content_block_start', content_block: { type: 'tool_use', name: `mcp__repbook__${name}` } });
+    mcp.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: i, method: 'tools/call', params: { name, arguments: input } })}\n`);
+    await answers.next();
+    line({ type: 'user', message: {} });
+  }
+  mcp.stdin.end();
+}
+
+const acts = {
+  say: () => { say(rest); done(rest); },
+  // Everything it was given, so the tests can look at it.
+  report: () => { const text = JSON.stringify({ args, prompt, cwd: process.cwd(), env: Object.keys(process.env) }); say(text); done(text); },
+  tools: async () => { await useTools(JSON.parse(rest)); say('Done.'); done('Done.'); },
+  quiet: async () => { await useTools(JSON.parse(rest)); done(); },
+  toolsfail: async () => { await useTools(JSON.parse(rest)); fail('API Error: 500 something broke'); },
+  aroundtools: async () => { say('Looking.'); await useTools([['get_day', {}]]); say('All good.'); done('All good.'); },
+  empty: () => done(),
+  noresult: () => {},
+  junk: () => { for (const l of ['not json', 'null', '42', '"x"', '[]', '{}', '{"type":"stream_event"}', '{"type":"stream_event","event":{"type":"content_block_start"}}', '{"type":"stream_event","event":{"type":"content_block_delta"}}', '{"type":"user"}']) line(l); say('Still here.'); done('Still here.'); },
+  split: async () => { const bytes = Buffer.from(`${JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'नमस्ते – 5 kg' } } })}\n`); for (const b of bytes) { writeSync(1, Buffer.from([b])); if (b > 200) await new Promise((r) => setTimeout(r, 3)); } writeSync(1, JSON.stringify({ type: 'result', is_error: false, result: '' })); },
+  signin: () => fail('Invalid API key · Please run /login'),
+  limit: () => fail('Claude AI usage limit reached|1767401600'),
+  busy: () => fail('API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}'),
+  crash: () => { writeSync(2, 'Segmentation fault\n'); process.exit(3); },
+  hang: async () => { say('Let me think'); await new Promise((r) => setTimeout(r, 11000)); },
+  // Ignores being asked to stop.
+  stubborn: async () => { process.on('SIGTERM', () => {}); say('No'); await new Promise((r) => setTimeout(r, 11000)); },
+  // Stops, but leaves a helper behind that keeps the pipe open.
+  orphan: async () => { spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { stdio: ['ignore', 'inherit', 'inherit'] }); say('Working'); await new Promise((r) => setTimeout(r, 11000)); },
+};
+await (acts[what] ?? acts.empty)();
+process.exit(0);

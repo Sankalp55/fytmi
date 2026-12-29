@@ -1,0 +1,61 @@
+/* Styles only the body screen uses. */
+.body-range legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.body-range .choices { flex-wrap: nowrap; }
+.body-range .choice span { min-width: 44px; justify-content: center; white-space: nowrap; }
+
+.body-now { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 56px; }
+.body-facts { display: flex; flex-wrap: wrap; gap: 12px 40px; padding-bottom: 5px; }
+.body-fact { display: flex; flex-direction: column; gap: 4px; }
+
+/* Both marks are blue, so the key shows their shape: a line and a dot. */
+.body-chart .key .tag:first-child::before { width: 18px; height: 3px; border-radius: 2px; }
+.body-chart .key .tag:last-child::before { width: 8px; height: 8px; border-radius: 50%; opacity: .55; }
+
+.body-under { display: block; }
+.body-measures strong { font-weight: 600; }
+.body-measures thead th { position: static; }
+.body-measures th:first-child { width: 22%; }
+.body-measures tbody tr:last-child > *, .body-history tbody tr:last-child > * { border-bottom: 0; }
+.body-measures .body-spark { width: 38%; padding: 6px 0 6px 40px; }
+.body-measures .body-spark svg { max-width: 220px !important; margin-left: auto; overflow: visible; }
+.body-spark polyline { vector-effect: non-scaling-stroke; }
+
+.body-history, .body-entries { max-height: none; }
+.body-history th, .body-history td, .body-entries th, .body-entries td { padding-top: 4px; padding-bottom: 4px; }
+.body-history thead th, .body-entries thead th { padding-bottom: 8px; }
+.body-history th:first-child { width: 130px; }
+.body-history td.r, .body-history th.r { width: 110px; }
+.body-history .body-note { white-space: normal; padding-left: 26px; overflow-wrap: anywhere; }
+td.body-actions { text-align: right; padding-right: 0; white-space: nowrap; }
+.body-actions .btn, .body-actions .icon-btn { vertical-align: middle; }
+
+@media (max-width: 760px) {
+  .body-range .choices { gap: 6px; }
+  .body-range .choice span { padding: 0 12px; }
+  .body-now { gap: 14px 40px; }
+  .body-facts { gap: 12px 28px; }
+  .body-fact .big { font-size: 32px; }
+  .body-measures .body-spark { padding-left: 8px; width: 28%; }
+  .body-measures th, .body-measures td { padding-right: 10px; }
+  .body-measures thead th, .body-few, .body-under { white-space: normal; }
+  .body-measures td.body-spark { padding-right: 0; }
+  .body-measures th:first-child { width: auto; }
+  .body-spark circle { r: 9px; }
+  .body-weekday, .body-trend .body-unit { display: none; }
+  .body-history th, .body-history td { padding-right: 10px; }
+  .body-history tbody th { white-space: normal; }
+  .body-history th:first-child, .body-history td.r, .body-history th.r { width: auto; }
+  .body-history .btn.quiet { padding: 0 8px; }
+  .body-entries th:last-child, .body-entries td:last-child { position: sticky; right: 0; padding-left: 10px; background: var(--card); }
+  /* A note goes on its own line under the numbers. */
+  .body-history .with-notes tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) 122px; align-items: center; border-bottom: 1px solid var(--line); }
+  .body-history .with-notes tr > * { border-bottom: 0; }
+  .body-history .with-notes tbody tr:last-child { border-bottom: 0; }
+  .body-history .with-notes thead .body-note, .body-history .body-note.none { display: none; }
+  .body-history td.body-note { grid-row: 2; grid-column: 1 / -1; padding: 0 0 12px; color: var(--ink-2); }
+}
+@media (max-width: 400px) {
+  .body-range .choice span { padding: 0 10px; }
+  .body-history th, .body-history td { padding-right: 6px; }
+  .body-history td.body-actions { padding-right: 0; }
+}

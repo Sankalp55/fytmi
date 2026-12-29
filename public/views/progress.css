@@ -1,0 +1,35 @@
+/* The Progress report: one sheet, read top to bottom. Words on the left, the evidence on the right. */
+.prog-sheet { container: prog / inline-size; padding: 4px 28px 8px; border-radius: var(--radius); background: var(--card); }
+.prog-verdict { padding: 26px 0 28px; display: flex; flex-direction: column; align-items: start; gap: 10px; }
+.prog-verdict h2 { font: 700 46px/1.02 var(--display); text-wrap: balance; }
+.prog-verdict .prose { font-size: 17px; line-height: 1.4; }
+.prog-start { padding: 24px 0 26px; }
+.prog-verdict + .prog-start { border-top: 1px solid var(--line); }
+.prog-part { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 16px 36px; padding: 28px 0; border-top: 1px solid var(--line); }
+.prog-words { display: flex; flex-direction: column; align-items: start; gap: 8px; }
+.prog-words .muted { font-size: 14px; text-wrap: pretty; }
+.prog-evidence { min-width: 0; }
+.prog-link { display: inline-flex; align-items: center; min-height: 44px; }
+.prog-lines { display: flex; flex-direction: column; gap: 14px; font-size: 17px; line-height: 1.4; }
+.prog-lines > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 2px 16px; }
+.prog-lines dt { align-self: start; font-weight: 600; }
+.prog-lines dd { text-wrap: pretty; }
+.prog-change { font-weight: 600; }
+.prog-lifts tbody tr:last-child > * { border-bottom: 0; }
+.prog-lifts tbody th { white-space: normal; overflow-wrap: anywhere; }
+.prog-lifts tr > :last-child { padding-right: 0; }
+/* The key shows what each mark looks like: loose dots, then a line. */
+.prog-weight .key .tag:first-child::before { width: 7px; height: 7px; border-radius: 50%; opacity: .45; }
+.prog-weight .key .tag:last-child::before { width: 16px; height: 3px; }
+.prog-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 16px; }
+.prog-photos img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; background: var(--chalk); }
+.prog-goals > li { flex-wrap: wrap; gap: 2px 16px; }
+.prog-goals > li:first-child { padding-top: 0; }
+@container prog (max-width: 640px) {
+  .prog-part { grid-template-columns: minmax(0, 1fr); padding: 24px 0; }
+}
+@container prog (max-width: 460px) {
+  .prog-verdict h2 { font-size: 36px; }
+  .prog-lines > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) { .prog-sheet { padding: 0 16px 4px; } }

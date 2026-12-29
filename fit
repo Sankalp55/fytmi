@@ -1,0 +1,66 @@
+#!/usr/bin/env -S node --disable-warning=ExperimentalWarning
+// The same agent, in your terminal. It shares the log, the memory and the conversation with the web app.
+//   ./fit "ran 5 km in 28 minutes"     one message
+//   ./fit                              keep talking
+import { createInterface } from 'node:readline';
+import { join } from 'node:path';
+import { Store, DATA_ROOT } from './lib/store.mjs';
+import { runTurn } from './lib/agent.mjs';
+
+const store = new Store(join(DATA_ROOT, 'mine'));
+const tty = process.stdout.isTTY;
+const dim = (s) => (tty ? `\x1b[2m${s}\x1b[0m` : s);
+let last = [];
+let halt = null; // stops the answer being written now
+
+async function say(text) {
+  let open = false;
+  let wrote = false;
+  const line = () => { if (open) { process.stdout.write('\n'); open = false; } };
+  const abort = new AbortController();
+  const stop = () => abort.abort();
+  process.once('SIGINT', stop);
+  halt = stop;
+  if (tty) process.stdout.write(dim('…\r'));
+  const m = await runTurn({
+    store, text, signal: abort.signal,
+    onEvent(e) {
+      if (e.type === 'text') { process.stdout.write(e.text); open = !e.text.endsWith('\n'); wrote ||= Boolean(e.text.trim()); }
+      if (e.type === 'saved') { line(); console.log(dim(`  saved  ${e.change.label}`)); }
+    },
+  });
+  process.off('SIGINT', stop);
+  halt = null;
+  if (!wrote) process.stdout.write(m.text);
+  process.stdout.write('\n');
+  last = m.changes;
+  return !m.failed;
+}
+
+const words = process.argv.slice(2).join(' ').trim();
+if (words === '--help' || words === '-h') {
+  console.log('fit "what you did"   save something or ask a question\nfit                   start a conversation (type undo or quit any time)');
+} else if (words) {
+  process.exitCode = (await say(words)) ? 0 : 1;
+} else {
+  console.log('Tell me anything: what you ate, how you trained, how you feel. Type undo to take back the last save, or quit to leave.\n');
+  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: tty, prompt: '› ' });
+  // Ctrl-C stops the answer. With nothing to stop, it leaves.
+  rl.on('SIGINT', () => (halt ? halt() : rl.close()));
+  let closed = false; // Ctrl-D, also during an answer: asking again would keep the program open with nobody listening
+  rl.on('close', () => { closed = true; });
+  rl.prompt();
+  for await (const input of rl) {
+    const text = input.trim();
+    if (/^(quit|exit|q)$/i.test(text)) break;
+    if (/^undo$/i.test(text)) {
+      if (!last.length) console.log('Nothing to undo.');
+      for (const c of [...last].reverse()) { try { console.log(dim(`  undone  ${store.undo(c.change).label}`)); } catch (e) { console.log(e.message); } }
+      last = [];
+    } else if (text) await say(text);
+    console.log('');
+    if (!closed) rl.prompt();
+  }
+  rl.close();
+}
+store.close();
