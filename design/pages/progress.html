@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress, Fytmi design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#EEF1F2}
+a{color:#14181B;text-decoration:none}a:hover{color:#1F5FD0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1F5FD0;outline-offset:2px}
+</style>
+</head>
+<body>
+<div style="min-height: 1780px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #EEF1F2; color: #14181B; font-family: 'Avenir Next','Barlow',system-ui,sans-serif; font-size: 15px; line-height: 1.45">
+
+<nav aria-label="Main" style="flex: 1 0 184px; max-width: 100%; box-sizing: border-box; padding: 28px 16px; display: flex; flex-direction: column; gap: 28px">
+<a href="today.html" aria-label="Fytmi" style="align-self: flex-start; margin: -2px 0 -6px; padding: 0 12px"><svg aria-hidden="true" viewBox="0 0 742 260" width="97" height="34" style="display: block"><g fill="#14181B"><path d="M 0 70H 30V 60A 60 60 0 0 1 90 0H 110V 36H 94A 14 14 0 0 0 80 50V 200H 30V 106H 0Z"/><path d="M 320 30H 370V 70H 400V 106H 370V 150A 14 14 0 0 0 384 164H 400V 200H 380A 60 60 0 0 1 320 140Z"/><path d="M 426 70H 604A 60 60 0 0 1 664 130V 200H 614V 128A 22 22 0 0 0 570 128V 200H 520V 128A 22 22 0 0 0 476 128V 200H 426Z"/><path d="M 690 70H 740V 200H 690Z"/><circle fill="#14181B" cx="715" cy="27" r="27"/></g><g fill="#F5317F"><path d="M 80 70H 120Q 144 70 157.31 89.97L 200 154L 242.69 89.97Q 256 70 280 70H 320V 106H 308Q 290 106 280.02 120.98L 187.33 260H 129.33L 171 197.5L 119.98 120.98Q 110 106 92 106H 80Z"/><circle fill="#F5317F" cx="200" cy="64" r="27"/></g></svg></a>
+<div style="display: flex; flex-direction: column; gap: 4px; font-weight: 500">
+<a href="today.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Today</a>
+<a href="workouts.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Workouts</a>
+<a href="food.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Food</a>
+<a href="body.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Body</a>
+<a href="photos.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Photos</a>
+<a href="progress.html" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #14181B; color: #FFFFFF">Progress</a>
+<a href="goal.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Goal and me</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 28px 40px 12px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 700; font-size: 40px; line-height: 44px">Progress</h1>
+<div style="display: flex; align-items: center; gap: 18px"><span style="color: #545C62">Example data</span><button style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: #14181B; color: #FFFFFF; font-weight: 600">Ask the agent for a weekly review</button></div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 14px; padding: 4px 28px 8px">
+<section style="padding: 26px 0 28px; display: grid; gap: 10px">
+<h2 style="margin: 0; font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 700; font-size: 46px; line-height: 1.02">3.2 kg down, 6.1 kg to go.</h2>
+<div style="font-size: 17px; line-height: 1.4">At this pace you get there around 22 Mar 2027, close to your date.</div>
+<div style="color: #545C62">From 85.3 kg on 16 Nov to a goal of 76 kg by 17 Mar 2027.</div>
+</section>
+<section style="display: grid; grid-template-columns: 208px 1fr; gap: 36px; padding: 28px 0; border-top: 1px solid #D5DADD">
+<div style="display: flex; flex-direction: column; gap: 8px; color: #545C62; font-size: 14px; text-wrap: pretty"><h2 style="margin: 0; display: flex; gap: 8px; align-items: center; color: #14181B; font-size: 17px; font-weight: 600">Last 4 full weeks</h2>
+<div>30 Nov to 27 Dec</div></div>
+<div><div style="display: grid; gap: 14px; font-size: 17px; line-height: 1.4; text-wrap: pretty">
+<div style="display: flex; gap: 8px"><span style="flex: none; width: 10px; height: 18px; margin-top: 3px; border-radius: 3px; background: #1F5FD0"></span><strong style="flex: none; width: 102px; font-weight: 600">Body</strong><span>Down 2.1 kg. <span style="color: #545C62">In the 4 weeks before, down 0.6 kg.</span></span></div>
+<div style="display: flex; gap: 8px"><span style="flex: none; width: 10px; height: 18px; margin-top: 3px; border-radius: 3px; background: #E9A800"></span><strong style="flex: none; width: 102px; font-weight: 600">Food</strong><span>On target 14 of the 26 days you logged. <span style="color: #545C62">In the 4 weeks before, 8 of 21.</span></span></div>
+<div style="display: flex; gap: 8px"><span style="flex: none; width: 10px; height: 18px; margin-top: 3px; border-radius: 3px; background: #D6402F"></span><strong style="flex: none; width: 102px; font-weight: 600">Training</strong><span>3 workouts a week, goal 4. <span style="color: #545C62">In the 4 weeks before, 2.8.</span></span></div>
+</div></div>
+</section>
+<section style="display: grid; grid-template-columns: 208px 1fr; gap: 36px; padding: 28px 0; border-top: 1px solid #D5DADD">
+<div style="display: flex; flex-direction: column; gap: 8px; color: #545C62; font-size: 14px; text-wrap: pretty"><h2 style="margin: 0; display: flex; gap: 8px; align-items: center; color: #14181B; font-size: 17px; font-weight: 600"><span style="flex: none; width: 10px; height: 18px; border-radius: 3px; background: #1F5FD0"></span>Weight</h2>
+<div>Since your goal started. 85.3 kg on 16 Nov, 82.1 kg on 29 Dec.</div>
+<div>Waist: 92 cm on 18 Oct, 88.7 cm on 27 Dec.</div></div>
+<div><div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: #545C62; font-size: 14px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1F5FD0; opacity: .45"></span>Weigh-in<span style="width: 16px; height: 3px; margin-left: 10px; background: #1F5FD0"></span>Trend</div>
+<svg viewBox="0 0 568 250" role="img" aria-label="Weight. 85.3 kg on 16 Nov, 82.1 kg on 29 Dec. Target 76 kg." width="100%" fill="#545C62" text-anchor="middle" style="display: block; font-size: 13px">
+<path d="M46 222H554M46 180H554M46 139H554M46 97H554M46 56H554M46 14H554" stroke="#E4E8EA"></path>
+<g text-anchor="end"><text x="38" y="226">75</text><text x="38" y="184">77.5</text><text x="38" y="143">80</text><text x="38" y="101">82.5</text><text x="38" y="60">85</text><text x="38" y="18">87.5</text></g>
+<text x="66" y="242">16 Nov</text><text x="176" y="242">27 Nov</text><text x="306" y="242">8 Dec</text><text x="436" y="242">19 Dec</text>
+<path d="M46 205H554" stroke="#545C62" stroke-width="1.5" stroke-dasharray="6 4"></path><text x="554" y="198" text-anchor="end" fill="#14181B" font-weight="600">Target 76 kg</text>
+<path d="M46 51h0m24-4h0m11 9h0m12-2h0m12 7h0m12 0h0m12 3h0m12-7h0m11 0h0m12 7h0m36 5h0m11 8h0m12-8h0m12 10h0m12 0h0m12-2h0m11 5h0m12-10h0m12 10h0m24-1h0m12-4h0m11 2h0m12 3h0m12 0h0m12 2h0m12 10h0m11-8h0m12 5h0m12 1h0m24 10h0m11-5h0m12 2h0m12-2h0m12 5h0m12 0h0m23 0h0m12 0h0m12 9h0" stroke="#1F5FD0" stroke-opacity=".45" stroke-width="6" stroke-linecap="round"></path>
+<path d="M46 49l24-1 11 2 12 1 12 2 12 2 12 2 12 0 11 0 12 2 36 6 11 3 12 0 12 3 12 2 12 1 11 2 12-1 12 2 24 1 12 0 11 0 12 1 12 1 12 1 12 3 11 1 12 1 12 2 24 6 11 1 12 1 12 0 12 2 12 1 23 1 12 1 12 2" fill="none" stroke="#1F5FD0" stroke-width="2.5" stroke-linejoin="round"></path>
+<circle cx="554" cy="103" r="5" fill="#1F5FD0" stroke="#FFFFFF" stroke-width="2"></circle>
+</svg>
+<p style="margin: 18px 0 12px; color: #545C62; font-size: 14px; text-decoration: underline">Show as a table</p></div>
+</section>
+<section style="display: grid; grid-template-columns: 208px 1fr; gap: 36px; padding: 28px 0; border-top: 1px solid #D5DADD">
+<div style="display: flex; flex-direction: column; gap: 8px; color: #545C62; font-size: 14px; text-wrap: pretty"><h2 style="margin: 0; display: flex; gap: 8px; align-items: center; color: #14181B; font-size: 17px; font-weight: 600"><span style="flex: none; width: 10px; height: 18px; border-radius: 3px; background: #D6402F"></span>Workouts a week</h2>
+<div>You reached 4 in 1 of 11 full weeks.</div>
+<div>1 so far this week.</div></div>
+<div><svg viewBox="0 0 568 190" role="img" aria-label="Workouts in each of the last 12 weeks, mostly 3, with a goal of 4" width="100%" fill="#545C62" text-anchor="middle" style="display: block; font-size: 13px">
+<path d="M46 91H562M46 18H562" stroke="#E4E8EA"></path>
+<path d="M46 164H562" stroke="#B9C1C5"></path>
+<g text-anchor="end"><text x="38" y="168">0</text><text x="38" y="95">2</text><text x="38" y="22">4</text></g>
+<path d="M60 164V59h16V164M103 164V59h16V164M146 164V59h16V164M189 164V22h16V164M232 164V95h16V164M275 164V59h16V164M318 164V95h16V164M361 164V59h16V164M404 164V59h16V164M447 164V59h16V164M490 164V59h16V164M533 164V132h16V164" fill="#D6402F" stroke="#D6402F" stroke-width="8" stroke-linejoin="round"></path>
+<text x="111" y="184">19 Oct</text><text x="197" y="184">2 Nov</text><text x="283" y="184">16 Nov</text><text x="369" y="184">30 Nov</text><text x="455" y="184">14 Dec</text><text x="541" y="184">Now</text>
+<path d="M46 18H562" stroke="#545C62" stroke-width="1.5" stroke-dasharray="6 4"></path><text x="562" y="11" text-anchor="end" fill="#14181B" font-weight="600">Goal 4</text>
+</svg>
+<p style="margin: 18px 0 12px; color: #545C62; font-size: 14px; text-decoration: underline">Show as a table</p></div>
+</section>
+<section style="display: grid; grid-template-columns: 208px 1fr; gap: 36px; padding: 28px 0; border-top: 1px solid #D5DADD">
+<div style="display: flex; flex-direction: column; gap: 8px; color: #545C62; font-size: 14px; text-wrap: pretty"><h2 style="margin: 0; display: flex; gap: 8px; align-items: center; color: #14181B; font-size: 17px; font-weight: 600"><span style="flex: none; width: 10px; height: 18px; border-radius: 3px; background: #E9A800"></span>Days on calorie target</h2>
+<div>In the last 4 full weeks, the days you logged averaged 1,987 of 2,210&nbsp;kcal and 128 of 150&nbsp;g protein.</div>
+<div>On target means within 10% of 2,210&nbsp;kcal. Days before your goal are checked against it too.</div></div>
+<div><svg viewBox="0 0 568 190" role="img" aria-label="Days on calorie target in each of the last 12 weeks, from 1 to 4" width="100%" fill="#545C62" text-anchor="middle" style="display: block; font-size: 13px">
+<path d="M46 91H562M46 18H562" stroke="#E4E8EA"></path>
+<path d="M46 164H562" stroke="#B9C1C5"></path>
+<g text-anchor="end"><text x="38" y="168">0</text><text x="38" y="95">2</text><text x="38" y="22">4</text></g>
+<path d="M60 164V132h16V164M103 164V95h16V164M146 164V132h16V164M189 164V132h16V164M232 164V132h16V164M275 164V22h16V164M318 164V95h16V164M361 164V22h16V164M404 164V95h16V164M447 164V22h16V164M490 164V22h16V164" fill="#E9A800" stroke="#E9A800" stroke-width="8" stroke-linejoin="round"></path>
+<text x="111" y="184">19 Oct</text><text x="197" y="184">2 Nov</text><text x="283" y="184">16 Nov</text><text x="369" y="184">30 Nov</text><text x="455" y="184">14 Dec</text><text x="541" y="184">Now</text>
+</svg>
+<p style="margin: 18px 0 12px; color: #545C62; font-size: 14px; text-decoration: underline">Show as a table</p></div>
+</section>
+<section style="display: grid; grid-template-columns: 208px 1fr; gap: 36px; padding: 28px 0; border-top: 1px solid #D5DADD">
+<div style="display: flex; flex-direction: column; gap: 8px; color: #545C62; font-size: 14px; text-wrap: pretty"><h2 style="margin: 0; display: flex; gap: 8px; align-items: center; color: #14181B; font-size: 17px; font-weight: 600"><span style="flex: none; width: 10px; height: 18px; border-radius: 3px; background: #D6402F"></span>Lifts that moved most</h2>
+<div>Estimated one-rep max, worked out from your best set each day. Last 12 weeks.</div></div>
+<div><table cellpadding="0" style="width: 100%; border-collapse: collapse; line-height: 40px; text-align: right; font-variant-numeric: tabular-nums">
+<thead><tr style="border-bottom: 1px solid #D5DADD; color: #545C62; font-size: 14px"><th scope="col" style="font-weight: 400; text-align: left">Lift</th><th scope="col" style="font-weight: 400">First</th><th scope="col" style="font-weight: 400">Best</th><th scope="col" style="font-weight: 400">Change</th></tr></thead>
+<tbody>
+<tr style="border-bottom: 1px solid #D5DADD"><th scope="row" style="text-align: left; font-weight: 500">Deadlift</th><td>110.8 kg</td><td>134.2 kg</td><td style="font-weight: 600">+23.4 kg</td></tr>
+<tr style="border-bottom: 1px solid #D5DADD"><th scope="row" style="text-align: left; font-weight: 500">Back squat</th><td>96 kg</td><td>117 kg</td><td style="font-weight: 600">+21 kg</td></tr>
+<tr style="border-bottom: 1px solid #D5DADD"><th scope="row" style="text-align: left; font-weight: 500">Bench press</th><td>76 kg</td><td>91.8 kg</td><td style="font-weight: 600">+15.8 kg</td></tr>
+<tr style="border-bottom: 1px solid #D5DADD"><th scope="row" style="text-align: left; font-weight: 500">Romanian deadlift</th><td>88.7 kg</td><td>104.5 kg</td><td style="font-weight: 600">+15.8 kg</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 500">Barbell row</th><td>69.7 kg</td><td>82.3 kg</td><td style="font-weight: 600">+12.6 kg</td></tr>
+</tbody></table></div>
+</section>
+</div>
+</main>
+
+<aside aria-label="Agent" style="flex: 1 1 348px; box-sizing: border-box; background: #1B2024; color: #E8ECEE; padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 20px; font-size: 15px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Agent</h2><button aria-label="Clear conversation" style="width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; background: transparent; color: #A9B3B9"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button></div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 18px">
+<div style="font-family: 'SF Mono',Menlo,monospace; font-size: 13.5px; line-height: 1.55"><span style="color: #8E9AA1">› </span>Review my last 7 days against my goal: what went well, what slipped, and one thing to do next week.</div>
+<div style="display: grid; gap: 8px; line-height: 1.5">
+<div>Your trend is down 0.4 kg, to 82.1, and you trained 3 times.</div>
+<div>Food slipped: 3 of 5 full days were on target, and Monday has no food logged.</div>
+<div>Next week, add a fourth workout.</div>
+</div>
+<div style="font-family: 'SF Mono',Menlo,monospace; font-size: 13.5px; line-height: 1.55"><span style="color: #8E9AA1">› </span>ok. on saturdays i can only run, remember that</div>
+<div style="display: grid; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px; background: #272E33; border-radius: 8px; padding: 6px 6px 6px 12px"><span style="width: 8px; height: 16px; border-radius: 2px; background: #E8ECEE"></span><span style="flex: 1">About you: can only run on Saturdays</span><button style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #A9B3B9">Undo</button></div>
+<div style="line-height: 1.5">Noted. A Saturday run makes it four.</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; background: #0F1316; border: 1px solid #56626A; border-radius: 10px; padding: 6px 6px 6px 14px">
+<span aria-hidden="true" style="font-family: 'SF Mono',Menlo,monospace; color: #8E9AA1">›</span>
+<label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Tell the agent anything</label>
+<input id="ask" placeholder="Tell it anything" style="flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #E8ECEE; font-family: 'SF Mono',Menlo,monospace; font-size: 14px">
+<button style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 7px; background: #E8ECEE; color: #14181B; font-weight: 600">Send</button>
+</div>
+</aside>
+</div>
+</body>
+</html>

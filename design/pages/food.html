@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food, Fytmi design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#EEF1F2}
+a{color:#14181B;text-decoration:none}a:hover{color:#1F5FD0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1F5FD0;outline-offset:2px}
+</style>
+</head>
+<body>
+<div style="min-height: 1360px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #EEF1F2; color: #14181B; font-family: 'Avenir Next','Barlow',system-ui,sans-serif; font-size: 15px; line-height: 1.45">
+
+<nav aria-label="Main" style="flex: 1 0 184px; max-width: 100%; box-sizing: border-box; padding: 28px 16px; display: flex; flex-direction: column; gap: 28px">
+<a href="today.html" aria-label="Fytmi" style="align-self: flex-start; margin: -2px 0 -6px; padding: 0 12px"><svg aria-hidden="true" viewBox="0 0 742 260" width="97" height="34" style="display: block"><g fill="#14181B"><path d="M 0 70H 30V 60A 60 60 0 0 1 90 0H 110V 36H 94A 14 14 0 0 0 80 50V 200H 30V 106H 0Z"/><path d="M 320 30H 370V 70H 400V 106H 370V 150A 14 14 0 0 0 384 164H 400V 200H 380A 60 60 0 0 1 320 140Z"/><path d="M 426 70H 604A 60 60 0 0 1 664 130V 200H 614V 128A 22 22 0 0 0 570 128V 200H 520V 128A 22 22 0 0 0 476 128V 200H 426Z"/><path d="M 690 70H 740V 200H 690Z"/><circle fill="#14181B" cx="715" cy="27" r="27"/></g><g fill="#F5317F"><path d="M 80 70H 120Q 144 70 157.31 89.97L 200 154L 242.69 89.97Q 256 70 280 70H 320V 106H 308Q 290 106 280.02 120.98L 187.33 260H 129.33L 171 197.5L 119.98 120.98Q 110 106 92 106H 80Z"/><circle fill="#F5317F" cx="200" cy="64" r="27"/></g></svg></a>
+<div style="display: flex; flex-direction: column; gap: 4px; font-weight: 500">
+<a href="today.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Today</a>
+<a href="workouts.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Workouts</a>
+<a href="food.html" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #14181B; color: #FFFFFF">Food</a>
+<a href="body.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Body</a>
+<a href="photos.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Photos</a>
+<a href="progress.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Progress</a>
+<a href="goal.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Goal and me</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 28px 40px 12px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 700; font-size: 40px; line-height: 1">Food today</h1>
+<div role="group" aria-label="Choose a day" style="display: flex; align-items: center; gap: 4px">
+<button aria-label="Previous day" style="width: 44px; height: 44px; padding: 12px; border: 0; background: transparent; color: #545C62"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<button aria-label="Go to a day, 29 December 2026" style="display: flex; align-items: center; justify-content: space-between; width: 156px; min-height: 44px; padding: 0 12px; border: 1.5px solid #8A949A; border-radius: 9px; background: #FFFFFF; color: #14181B; font-size: 16px">29/12/2026<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16v14H4zM4 9h16M8 3v3M16 3v3"></path></svg></button>
+<button aria-label="Next day" disabled="disabled" style="width: 44px; height: 44px; padding: 12px; border: 0; background: transparent; color: #545C62; opacity: .35"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5l7 7-7 7"></path></svg></button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<section style="flex: 2 1 380px; box-sizing: border-box; background: #FFFFFF; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600"><span style="width: 10px; height: 18px; border-radius: 3px; background: #E9A800"></span>Calories</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px">
+<div><span style="font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 700; font-size: 76px; line-height: .95">1,420</span> <span style="font-size: 20px; font-weight: 500">of 2,210 kcal</span></div>
+<div style="font-size: 17px"><strong style="font-weight: 600">790 kcal</strong> left</div>
+</div>
+<div role="img" aria-label="1,420 of 2,210 kcal" style="height: 16px; border-radius: 5px; background: #FBEBC0"><div style="width: 64.3%; height: 16px; border-radius: 5px; background: #E9A800"></div></div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 4px; font-size: 14px">
+<div style="display: grid; grid-template-columns: 58px 1fr 84px; gap: 10px; align-items: center"><span>Protein</span><span style="height: 8px; border-radius: 4px; background: #FBEBC0"><span style="display: block; width: 64%; height: 8px; border-radius: 4px; background: #E9A800"></span></span><span style="text-align: right">96 / 150 g</span></div>
+<div style="display: grid; grid-template-columns: 58px 1fr 84px; gap: 10px; align-items: center"><span>Carbs</span><span style="height: 8px; border-radius: 4px; background: #FBEBC0"><span style="display: block; width: 60%; height: 8px; border-radius: 4px; background: #E9A800"></span></span><span style="text-align: right">146 / 245 g</span></div>
+<div style="display: grid; grid-template-columns: 58px 1fr 84px; gap: 10px; align-items: center"><span>Fat</span><span style="height: 8px; border-radius: 4px; background: #FBEBC0"><span style="display: block; width: 74%; height: 8px; border-radius: 4px; background: #E9A800"></span></span><span style="text-align: right">52 / 70 g</span></div>
+</div>
+</section>
+<section style="flex: 1 1 190px; box-sizing: border-box; background: #FFFFFF; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600"><span style="width: 10px; height: 18px; border-radius: 3px; background: #E9A800"></span>Water</h2>
+<div style="font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 600; font-size: 38px; line-height: 1">1.25 L</div>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: auto">
+<button style="min-height: 44px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Add 250 ml</button>
+<button style="min-height: 44px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Add 500 ml</button>
+<button style="min-height: 44px; border: 0; background: transparent; color: #14181B; font-weight: 500">Take off 250 ml</button>
+</div>
+</section>
+</div>
+
+<section style="background: #FFFFFF; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">What you ate</h2><button style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: #14181B; color: #FFFFFF; font-weight: 600">Add food</button></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 88px 108px 72px; align-items: center; gap: 4px 12px">
+<div style="grid-column: 1 / -1; height: 1px; margin: 4px 0; background: #D5DADD"></div>
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Breakfast</h3><strong style="text-align: right; font-weight: 600">430 kcal</strong><strong style="text-align: right; font-weight: 600">26 g protein</strong><button aria-label="Add to breakfast" style="min-height: 44px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Add</button>
+<span style="line-height: 44px">3 eggs, 2 toast, coffee with milk <span style="color: #545C62; font-size: 14px">estimated</span></span><span style="text-align: right">430 kcal</span><span style="text-align: right">26 g protein</span><a href="#" style="text-align: right; padding-right: 10px; color: #545C62; font-size: 14px; text-decoration: underline">Change</a>
+<div style="grid-column: 1 / -1; height: 1px; margin: 4px 0; background: #D5DADD"></div>
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Lunch</h3><strong style="text-align: right; font-weight: 600">610 kcal</strong><strong style="text-align: right; font-weight: 600">34 g protein</strong><button aria-label="Add to lunch" style="min-height: 44px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Add</button>
+<span style="line-height: 44px">Paneer bhurji, 2 rotis <span style="color: #545C62; font-size: 14px">estimated</span></span><span style="text-align: right">610 kcal</span><span style="text-align: right">34 g protein</span><a href="#" style="text-align: right; padding-right: 10px; color: #545C62; font-size: 14px; text-decoration: underline">Change</a>
+<div style="grid-column: 1 / -1; height: 1px; margin: 4px 0; background: #D5DADD"></div>
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Dinner</h3><span style="grid-column: 2 / 4; text-align: right; color: #545C62">Nothing yet</span><button aria-label="Add to dinner" style="min-height: 44px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Add</button>
+<div style="grid-column: 1 / -1; height: 1px; margin: 4px 0; background: #D5DADD"></div>
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Snacks</h3><strong style="text-align: right; font-weight: 600">380 kcal</strong><strong style="text-align: right; font-weight: 600">36 g protein</strong><button aria-label="Add to snacks" style="min-height: 44px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Add</button>
+<span style="line-height: 44px">Whey shake with milk</span><span style="text-align: right">230 kcal</span><span style="text-align: right">32 g protein</span><a href="#" style="text-align: right; padding-right: 10px; color: #545C62; font-size: 14px; text-decoration: underline">Change</a>
+<span style="line-height: 44px">Small banana, peanut butter <span style="color: #545C62; font-size: 14px">estimated</span></span><span style="text-align: right">150 kcal</span><span style="text-align: right">4 g protein</span><a href="#" style="text-align: right; padding-right: 10px; color: #545C62; font-size: 14px; text-decoration: underline">Change</a>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600"><span style="width: 10px; height: 18px; border-radius: 3px; background: #E9A800"></span>Calories, last 14 days</h2><div style="color: #545C62">Before today, 7 of 11 logged days were within 10% of your target.</div></div>
+<svg viewBox="0 0 823 200" role="img" aria-label="Calories for 14 days, most days just under the target of 2,210" style="width: 100%; height: auto; font-size: 13px" fill="#545C62">
+<g stroke="#DDE2E5"><path d="M46 174H817"></path><path d="M46 122H817"></path><path d="M46 70H817"></path><path d="M46 18H817"></path></g><text x="38" y="178" text-anchor="end">0</text><text x="38" y="126" text-anchor="end">1,000</text><text x="38" y="74" text-anchor="end">2,000</text><text x="38" y="22" text-anchor="end">3,000</text>
+<path d="M61.5 174V76.1q0-4 4-4h16q4 0 4 4V174zM116.6 174V68.3q0-4 4-4h16q4 0 4 4V174zM171.7 174V73q0-4 4-4h16q4 0 4 4V174zM226.8 174V71.9q0-4 4-4h16q4 0 4 4V174zM281.8 174V86.5q0-4 4-4h16q4 0 4 4V174zM336.9 174V69.8q0-4 4-4h16q4 0 4 4V174zM447 174V66.7q0-4 4-4h16q4 0 4 4V174zM502.1 174V84.9q0-4 4-4h16q4 0 4 4V174zM557.2 174V57.9q0-4 4-4h16q4 0 4 4V174zM612.2 174V78.2q0-4 4-4h16q4 0 4 4V174zM667.3 174V69.8q0-4 4-4h16q4 0 4 4V174zM777.5 174V104.2q0-4 4-4h16q4 0 4 4V174z" fill="#E9A800"></path>
+<g text-anchor="middle"><text x="73.5" y="194">16 Dec</text><text x="128.6" y="194">17 Dec</text><text x="183.7" y="194">18 Dec</text><text x="238.8" y="194">19 Dec</text><text x="293.8" y="194">20 Dec</text><text x="348.9" y="194">21 Dec</text><text x="404" y="194">22 Dec</text><text x="459" y="194">23 Dec</text><text x="514.1" y="194">24 Dec</text><text x="569.2" y="194">25 Dec</text><text x="624.2" y="194">26 Dec</text><text x="679.3" y="194">27 Dec</text><text x="734.4" y="194">28 Dec</text><text x="789.5" y="194">29 Dec</text></g>
+<line x1="46" x2="817" y1="59.1" y2="59.1" stroke="#545C62" stroke-width="1.5" stroke-dasharray="6 4"></line><text x="817" y="53.1" text-anchor="end" fill="#14181B" font-weight="600">Target 2,210</text>
+</svg>
+<a href="#" style="align-self: flex-start; line-height: 44px; color: #545C62; font-size: 14px; text-decoration: underline">Show as a table</a>
+</section>
+</main>
+
+<aside aria-label="Agent" style="flex: 1 1 348px; box-sizing: border-box; background: #1B2024; color: #E8ECEE; padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 20px; font-size: 15px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Agent</h2><button aria-label="Clear conversation" style="width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; background: transparent; color: #A9B3B9"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button></div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 18px">
+<div style="font-family: 'SF Mono',Menlo,monospace; font-size: 13.5px; line-height: 1.55"><span style="color: #8E9AA1">› </span>small banana with peanut butter just now</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px; background: #272E33; border-radius: 8px; padding: 6px 6px 6px 12px"><span style="width: 8px; height: 16px; border-radius: 2px; background: #E9A800"></span><span style="flex: 1">Small banana, peanut butter, 150 kcal, 4 g protein</span><button style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #A9B3B9">Undo</button></div>
+<div style="line-height: 1.5">Saved as a snack. You’re at 1,420 kcal today, so there’s 790 left for dinner.</div>
+</div>
+<div style="font-family: 'SF Mono',Menlo,monospace; font-size: 13.5px; line-height: 1.55"><span style="color: #8E9AA1">› </span>what should i cook tonight</div>
+<div style="line-height: 1.5">Grilled chicken, 2 rotis and sabzi fits well: about 590 kcal and 48 g of protein. That gets you to 144 g of your 150.</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; background: #0F1316; border: 1px solid #56626A; border-radius: 10px; padding: 6px 6px 6px 14px">
+<span aria-hidden="true" style="font-family: 'SF Mono',Menlo,monospace; color: #8E9AA1">›</span>
+<label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Tell the agent anything</label>
+<input id="ask" placeholder="Tell it anything" style="flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #E8ECEE; font-family: 'SF Mono',Menlo,monospace; font-size: 14px">
+<button style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 7px; background: #E8ECEE; color: #14181B; font-weight: 600">Send</button>
+</div>
+</aside>
+</div>
+</body>
+</html>

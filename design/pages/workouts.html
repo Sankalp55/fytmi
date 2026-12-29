@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workouts, Fytmi design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#EEF1F2}
+a{color:#14181B;text-decoration:none}a:hover{color:#1F5FD0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1F5FD0;outline-offset:2px}
+</style>
+</head>
+<body>
+<div style="min-height: 1490px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #EEF1F2; color: #14181B; font-family: 'Avenir Next','Barlow',system-ui,sans-serif; font-size: 15px; line-height: 1.45">
+
+<nav aria-label="Main" style="flex: 1 0 184px; max-width: 100%; box-sizing: border-box; padding: 28px 16px; display: flex; flex-direction: column; gap: 28px">
+<a href="today.html" aria-label="Fytmi" style="align-self: flex-start; margin: -2px 0 -6px; padding: 0 12px"><svg aria-hidden="true" viewBox="0 0 742 260" width="97" height="34" style="display: block"><g fill="#14181B"><path d="M 0 70H 30V 60A 60 60 0 0 1 90 0H 110V 36H 94A 14 14 0 0 0 80 50V 200H 30V 106H 0Z"/><path d="M 320 30H 370V 70H 400V 106H 370V 150A 14 14 0 0 0 384 164H 400V 200H 380A 60 60 0 0 1 320 140Z"/><path d="M 426 70H 604A 60 60 0 0 1 664 130V 200H 614V 128A 22 22 0 0 0 570 128V 200H 520V 128A 22 22 0 0 0 476 128V 200H 426Z"/><path d="M 690 70H 740V 200H 690Z"/><circle fill="#14181B" cx="715" cy="27" r="27"/></g><g fill="#F5317F"><path d="M 80 70H 120Q 144 70 157.31 89.97L 200 154L 242.69 89.97Q 256 70 280 70H 320V 106H 308Q 290 106 280.02 120.98L 187.33 260H 129.33L 171 197.5L 119.98 120.98Q 110 106 92 106H 80Z"/><circle fill="#F5317F" cx="200" cy="64" r="27"/></g></svg></a>
+<div style="display: flex; flex-direction: column; gap: 4px; font-weight: 500">
+<a href="today.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Today</a>
+<a href="workouts.html" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #14181B; color: #FFFFFF">Workouts</a>
+<a href="food.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Food</a>
+<a href="body.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Body</a>
+<a href="photos.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Photos</a>
+<a href="progress.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Progress</a>
+<a href="goal.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px">Goal and me</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 28px 40px 12px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 700; font-size: 40px; line-height: 1">Workouts</h1>
+<button style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: #14181B; color: #FFFFFF; font-weight: 600">Add workout</button>
+</div>
+
+<section aria-label="This week" style="background: #FFFFFF; border-radius: 14px; padding: 20px 22px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 20px 32px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">This week</h2>
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 700; font-size: 76px; line-height: .95">1</span><span style="font-size: 20px; font-weight: 500">of 4 workouts</span></div>
+<div style="color: #545C62; text-wrap: pretty">3 more by Sunday to reach your goal.</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Workouts in the last 12 weeks</h3>
+<div>
+<svg viewBox="0 0 540 190" role="img" aria-label="Workouts in each of the last 12 weeks, between 2 and 4, with 1 so far this week. The goal is 4." style="width: 100%; height: auto; overflow: visible"><g font-family="Avenir Next, Barlow, sans-serif" font-size="13" fill="#545C62"><path d="M34 164H534M34 92H534" stroke="#E4E8EA"></path><text x="26" y="168" text-anchor="end">0</text><text x="26" y="96" text-anchor="end">2</text><text x="26" y="24" text-anchor="end">4</text><text x="96.5" y="184" text-anchor="middle">19 Oct</text><text x="179.8" y="184" text-anchor="middle">2 Nov</text><text x="263.2" y="184" text-anchor="middle">16 Nov</text><text x="346.5" y="184" text-anchor="middle">30 Nov</text><text x="429.8" y="184" text-anchor="middle">14 Dec</text><text x="513.2" y="184" text-anchor="middle">28 Dec</text></g><path d="M42.8 164V60q0 -4 4 -4h16q4 0 4 4V164zM84.5 164V60q0 -4 4 -4h16q4 0 4 4V164zM126.2 164V60q0 -4 4 -4h16q4 0 4 4V164zM167.8 164V24q0 -4 4 -4h16q4 0 4 4V164zM209.5 164V96q0 -4 4 -4h16q4 0 4 4V164zM251.2 164V60q0 -4 4 -4h16q4 0 4 4V164zM292.8 164V96q0 -4 4 -4h16q4 0 4 4V164zM334.5 164V60q0 -4 4 -4h16q4 0 4 4V164zM376.2 164V60q0 -4 4 -4h16q4 0 4 4V164zM417.8 164V60q0 -4 4 -4h16q4 0 4 4V164zM459.5 164V60q0 -4 4 -4h16q4 0 4 4V164zM501.2 164V132q0 -4 4 -4h16q4 0 4 4V164z" fill="#D6402F"></path><line x1="34" x2="534" y1="20" y2="20" stroke="#545C62" stroke-width="1.5" stroke-dasharray="6 4"></line><text x="534" y="13" text-anchor="end" font-family="Avenir Next, Barlow, sans-serif" font-size="13" font-weight="600" fill="#14181B">Your goal, 4</text></svg>
+<div style="min-height: 44px; display: flex; align-items: center; color: #545C62; font-size: 14px; text-decoration: underline; text-underline-offset: 3px">Show as a table</div>
+</div>
+</div>
+</section>
+
+<section aria-label="Strength" style="background: #FFFFFF; border-radius: 14px; padding: 20px 22px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 20px 32px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Strength</h2>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="lift" style="font-weight: 500">Exercise</label><select id="lift" style="min-height: 44px; padding: 8px 12px; border: 1.5px solid #8A949A; border-radius: 9px; background: #FFFFFF; color: #14181B; font: inherit; font-size: 16px"><option>Bench press</option><option>Deadlift</option><option>Back squat</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="color: #545C62">Estimated max</div><div style="font-family: 'Avenir Next Condensed','Barlow Condensed',sans-serif; font-weight: 600; font-size: 38px; line-height: 1">91.8 kg</div><div style="color: #545C62; font-size: 14px">The most you could lift once, worked out from your best set that day.</div></div>
+<div style="text-wrap: pretty">Up 15.8 kg since your first time, on 12 Oct.</div>
+<div style="text-wrap: pretty">Best set: 8 reps at 72.5 kg on 28 Dec.</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Bench press, estimated max</h3>
+<div>
+<svg viewBox="0 0 540 250" role="img" aria-label="Bench press, estimated max from 76 kg on 12 Oct to 91.8 kg on 28 Dec" style="width: 100%; height: auto; overflow: visible"><g font-family="Avenir Next, Barlow, sans-serif" font-size="13" fill="#545C62"><path d="M34 222H526M34 170H526M34 118H526M34 66H526M34 14H526" stroke="#E4E8EA"></path><text x="26" y="226" text-anchor="end">75</text><text x="26" y="174" text-anchor="end">80</text><text x="26" y="122" text-anchor="end">85</text><text x="26" y="70" text-anchor="end">90</text><text x="26" y="18" text-anchor="end">95</text><text x="34" y="242" text-anchor="start">12 Oct</text><text x="161.8" y="242" text-anchor="middle">1 Nov</text><text x="289.6" y="242" text-anchor="middle">21 Nov</text><text x="417.4" y="242" text-anchor="middle">11 Dec</text></g><polyline points="34,211.6 78.7,211.6 168.2,178.3 257.6,146.1 302.4,112.8 347.1,112.8 391.8,79.5 436.5,79.5 481.3,79.5 526,47.3" fill="none" stroke="#D6402F" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline><circle cx="526" cy="47.3" r="5" fill="#D6402F" stroke="#FFFFFF" stroke-width="2"></circle></svg>
+<div style="min-height: 44px; display: flex; align-items: center; color: #545C62; font-size: 14px; text-decoration: underline; text-underline-offset: 3px">Show as a table</div>
+</div>
+</div>
+</section>
+
+<h2 style="margin: 12px 0 0; font-size: 17px; font-weight: 600">All your workouts</h2>
+<section aria-label="December" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 16px"><h3 style="margin: 0; font-size: 15px; font-weight: 600">December</h3><span style="color: #545C62; font-size: 14px">12 workouts</span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 6px 22px">
+<div style="display: grid; grid-template-columns: 172px minmax(0, 1fr) auto; gap: 24px; padding: 16px 0">
+<div><h4 style="margin: 0; font-size: 15px; font-weight: 600">Push day</h4><div style="color: #545C62">Mon 28 Dec</div><div style="color: #545C62; font-size: 14px">45 min, felt 6 out of 10</div></div>
+<div style="display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 4px 12px; align-content: start"><span>Bench press</span><span>3 × 8 at 72.5 kg</span><span>Overhead press</span><span>10, 10, 9 at 40 kg</span><span>Dips</span><span>12, 12, 11</span></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; margin: -10px 0"><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Do this again</button><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Change</button></div>
+</div>
+<div style="display: grid; grid-template-columns: 172px minmax(0, 1fr) auto; gap: 24px; padding: 16px 0; border-top: 1px solid #D5DADD">
+<div><h4 style="margin: 0; font-size: 15px; font-weight: 600">Leg day</h4><div style="color: #545C62">Fri 25 Dec</div><div style="color: #545C62; font-size: 14px">45 min, felt 8 out of 10</div></div>
+<div style="display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 4px 12px; align-content: start"><span>Back squat</span><span>3 × 6 at 97.5 kg</span><span>Romanian deadlift</span><span>8, 8, 7 at 82.5 kg</span><span>Calf raise</span><span>15, 15, 14 at 65 kg</span></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; margin: -10px 0"><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Do this again</button><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Change</button></div>
+</div>
+<div style="display: grid; grid-template-columns: 172px minmax(0, 1fr) auto; gap: 24px; padding: 16px 0; border-top: 1px solid #D5DADD">
+<div><h4 style="margin: 0; font-size: 15px; font-weight: 600">Pull day</h4><div style="color: #545C62">Wed 23 Dec</div><div style="color: #545C62; font-size: 14px">55 min, felt 6 out of 10</div></div>
+<div style="display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 4px 12px; align-content: start"><span>Deadlift</span><span>5, 5, 4 at 115 kg</span><span>Barbell row</span><span>8, 8, 7 at 65 kg</span><span>Lat pulldown</span><span>10, 10, 9 at 57.5 kg</span></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; margin: -10px 0"><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Do this again</button><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Change</button></div>
+</div>
+<div style="display: grid; grid-template-columns: 172px minmax(0, 1fr) auto; gap: 24px; padding: 16px 0; border-top: 1px solid #D5DADD">
+<div><h4 style="margin: 0; font-size: 15px; font-weight: 600">Push day</h4><div style="color: #545C62">Mon 21 Dec</div><div style="color: #545C62; font-size: 14px">50 min, felt 7 out of 10</div></div>
+<div style="display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 4px 12px; align-content: start"><span>Bench press</span><span>3 × 8 at 70 kg</span><span>Overhead press</span><span>10, 10, 9 at 40 kg</span><span>Dips</span><span>3 × 12</span></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; margin: -10px 0"><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Do this again</button><button style="min-height: 44px; padding: 0; border: 0; background: none; color: #14181B; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Change</button></div>
+</div>
+</div>
+</section>
+<div style="display: flex; align-items: center; gap: 16px"><button style="min-height: 44px; padding: 0 18px; border: 1.5px solid #14181B; border-radius: 9px; background: transparent; color: #14181B; font-weight: 600">Show more</button><span style="color: #545C62">4 of 33 shown</span></div>
+</main>
+
+<aside aria-label="Agent" style="flex: 1 1 348px; box-sizing: border-box; background: #1B2024; color: #E8ECEE; padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 20px; font-size: 15px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Agent</h2><button aria-label="Clear conversation" style="width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; background: transparent; color: #A9B3B9"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button></div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 18px">
+<div style="font-family: 'SF Mono',Menlo,monospace; font-size: 13.5px; line-height: 1.55"><span style="color: #8E9AA1">› </span>bench 3x8 at 72.5, overhead press 10 10 9 at 40, dips 12 12 11. took 45 min</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px; background: #272E33; border-radius: 8px; padding: 6px 6px 6px 12px"><span style="width: 8px; height: 16px; border-radius: 2px; background: #EA6151"></span><span style="flex: 1">Push day, 45 min, 3 exercises</span><button style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #A9B3B9">Undo</button></div>
+<div style="line-height: 1.5">Saved. That’s your best bench press so far, 2.5 kg more than last Monday.</div>
+</div>
+<div style="font-family: 'SF Mono',Menlo,monospace; font-size: 13.5px; line-height: 1.55"><span style="color: #8E9AA1">› </span>what should I do on wednesday?</div>
+<div style="line-height: 1.5">Pull day is next. Last time you did deadlifts for 5, 5 and 4 at 115 kg, so stay at 115 and try for 3 sets of 5.</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; background: #0F1316; border: 1px solid #56626A; border-radius: 10px; padding: 6px 6px 6px 14px">
+<span aria-hidden="true" style="font-family: 'SF Mono',Menlo,monospace; color: #8E9AA1">›</span>
+<label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Tell the agent anything</label>
+<input id="ask" placeholder="Tell it anything" style="flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #E8ECEE; font-family: 'SF Mono',Menlo,monospace; font-size: 14px">
+<button style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 7px; background: #E8ECEE; color: #14181B; font-weight: 600">Send</button>
+</div>
+</aside>
+</div>
+</body>
+</html>
