@@ -116,6 +116,12 @@ describe('saving', () => {
     assert.equal(store.weights()[0].kg, 81.65);
     await mcp.use('log_workout', { name: 'Gym', exercises: [{ name: 'Squat', sets: [{ reps: 5, lb: 225 }, { reps: 5, kg: 100, lb: 1 }] }] });
     assert.deepEqual(store.workouts()[0].exercises[0].sets, [{ reps: 5, kg: 102.06 }, { reps: 5, kg: 100 }]);
+    await mcp.use('set_goal', { kind: 'gain', target_lb: 200 });
+    assert.equal(store.goal().target_kg.toFixed(2), '90.72');
+    await mcp.use('edit_goal', { target_lb: 190 });
+    assert.equal(store.goal().target_kg.toFixed(2), '86.18');
+    await mcp.use('set_goal', { kind: 'strength', lift_name: 'Bench press', lift_start_lb: 185, lift_target_lb: 225, lift_target_kg: 100 });
+    assert.deepEqual([store.goal().lift_start_kg.toFixed(2), store.goal().lift_target_kg], ['83.91', 100], 'kg wins when both are given');
   });
   test('an edit of a workout without exercises keeps them', async () => {
     const { id } = store.logWorkout({ name: 'Gym', exercises: [{ name: 'Squat', sets: [{ reps: 5, kg: 100 }] }] });

@@ -1,4 +1,4 @@
-import { h, api, field, choices, formDialog, confirmDialog, iconButton, weight, weightNumber, unit, dateShort, dateFull, daysBetween } from '../lib/ui.js';
+import { h, api, field, choices, formDialog, confirmDialog, iconButton, weight, weightNumber, dateShort, dateFull, daysBetween } from '../lib/ui.js';
 import { preparePhoto, savePhoto } from '../lib/photo.js';
 import { EASE, moment, play, still, whenSeen, after } from '../lib/motion.js';
 
@@ -86,7 +86,7 @@ function change(a, b) {
   if (a.kg_date === b.kg_date) return { big: `${apart(days)} apart`, rest: '' }; // one weigh-in can't show a change
   const diff = Math.round((Number(weightNumber(b.kg)) - Number(weightNumber(a.kg))) * 10) / 10;
   if (!diff) return { big: 'Same weight', rest: `after ${apart(days)}` };
-  return { big: `${Math.abs(diff)} ${unit.weight} ${diff < 0 ? 'down' : 'up'}`, rest: `in ${apart(days)}` };
+  return { big: `${Math.abs(diff)} kg ${diff < 0 ? 'down' : 'up'}`, rest: `in ${apart(days)}` };
 }
 
 function compare(photos, ctx) {

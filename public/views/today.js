@@ -1,4 +1,4 @@
-import { h, api, weight, weightNumber, unit, dateLong, daysBetween, number } from '../lib/ui.js';
+import { h, api, weight, weightNumber, dateLong, daysBetween, number } from '../lib/ui.js';
 import { barbell, sparkline, weekBar, meter, meterRow } from '../lib/charts.js';
 import { goalWords, goalNumber, goalEnds, slotName, foodWords } from '../lib/words.js';
 import { weightDialog, mealDialog, setsText } from '../lib/forms.js';
@@ -68,7 +68,7 @@ export default {
         h('section', { class: 'card is-body' }, h('h2', { class: 'tag' }, 'Weigh-in'),
           h('div', { class: 'big' }, day.weight ? weight(day.weight.kg) : 'Not yet'),
           recent.length > 1 && sparkline(recent.map((w) => w.kg), 'var(--body)', `Your last ${recent.length} weigh-ins, from ${weight(recent[0].kg)} to ${weight(last.kg)}`),
-          h('p', { class: 'muted' }, delta == null ? 'A few weigh-ins a week is enough to see your trend.' : Math.abs(delta) < 0.05 ? 'Level with last week' : `${delta < 0 ? 'Down' : 'Up'} ${number(Math.abs(delta), 1)} ${unit.weight} on last week`),
+          h('p', { class: 'muted' }, delta == null ? 'A few weigh-ins a week is enough to see your trend.' : Math.abs(delta) < 0.05 ? 'Level with last week' : `${delta < 0 ? 'Down' : 'Up'} ${number(Math.abs(delta), 1)} kg on last week`),
           h('button', { class: 'btn', style: { 'margin-top': 'auto' }, onclick: () => weightDialog({ today, kg: day.weight?.kg, last: last?.kg }) }, day.weight ? 'Change weight' : 'Add weight')),
         h('section', { class: 'card is-food' }, h('h2', { class: 'tag' }, 'Food'),
           h('div', {}, h('span', { class: 'big' }, number(left == null ? day.totals.kcal : Math.abs(left))), ' ', left == null ? 'kcal eaten' : left >= 0 ? `kcal left of ${number(day.targets.kcal)}` : `kcal over ${number(day.targets.kcal)}`),

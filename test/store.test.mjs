@@ -349,7 +349,7 @@ describe('training', () => {
 });
 
 describe('units', () => {
-  test('switching to pounds changes the words, never the numbers or the calories', () => {
+  test('switching to feet and inches changes lengths, never weight, the numbers or the calories', () => {
     ready();
     s.setGoal(LOSE);
     setDay(addDays(TODAY, 20));
@@ -358,16 +358,16 @@ describe('units', () => {
     s.saveProfile({ units: 'imperial' });
     s.saveProfile({ name: 'Samir' });
     assert.deepEqual([all().goals, all().weights], [goals, weights]);
-    const c = s.logWeight({ kg: 180 * 0.45359237 });
-    assert.equal(c.label, 'Weight, 180 lb');
-    assert.match(s.removeWeight(c.id).label, /180 lb/);
+    const c = s.logWeight({ kg: 81.6 });
+    assert.equal(c.label, 'Weight, 81.6 kg');
+    assert.match(s.removeWeight(c.id).label, /81\.6 kg/);
     assert.match(s.logMeasurements({ waist: 32 * 2.54, body_fat: 20 }).label, /waist 32 in, body fat 20%/);
-    assert.match(s.editGoal({ target_kg: 170 * 0.45359237 }).label, /170 lb/);
-    assert.match(s.setGoal({ kind: 'strength', lift_name: 'Squat', lift_start_kg: 80, lift_target_kg: 225 * 0.45359237 }).label, /Squat 225 lb/);
+    assert.match(s.editGoal({ target_kg: 77 }).label, /77 kg/);
+    assert.match(s.setGoal({ kind: 'strength', lift_name: 'Squat', lift_start_kg: 80, lift_target_kg: 102 }).label, /Squat 102 kg/);
     s.saveProfile({ units: 'metric' });
     assert.match(s.logWeight({ kg: 80 }).label, /80 kg/);
   });
-  test('pounds and inches survive being stored', () => {
+  test('weights said in pounds and lengths in inches survive being stored', () => {
     for (let lb = 100; lb < 400; lb += 0.7) { s.logWeight({ kg: lb * 0.45359237 }); assert.equal(Math.round(s.weights()[0].kg / 0.45359237 * 10), Math.round(lb * 10)); }
     for (let inch = 10; inch < 60; inch += 0.3) { s.logMeasurements({ waist: inch * 2.54 }); assert.equal(Math.round(s.measurements()[0].waist / 2.54 * 10), Math.round(inch * 10)); }
   });
@@ -470,7 +470,7 @@ describe('goals', () => {
     assert.notEqual(s.status().state, 'reached');
     refused(() => s.editGoal({ target_kg: 80 }), /lower than your current weight/);
   });
-  test('editing in pounds doesn’t nudge the target', () => {
+  test('saying the same target in pounds doesn’t nudge it', () => {
     ready();
     s.setGoal(LOSE);
     const shown = Math.round(76 / 0.45359237 * 10) / 10;
@@ -875,11 +875,11 @@ describe('found in review', () => {
     s.logWeight({ kg: 92 });
     assert.equal(s.goal().kcal, 2000);
   });
-  test('limits are said in the units you use', () => {
+  test('limits are said in kg, and for lengths in the units you use', () => {
     refused(() => s.logWeight({ kg: 5 }), /between 25 and 400 kg/);
     refused(() => s.logMeasurements({ waist: 900 }), /between 10 and 250 cm/);
     s.saveProfile({ ...PROFILE, units: 'imperial' });
-    refused(() => s.logWeight({ kg: 5 }), /between 56 and 881 lb/);
+    refused(() => s.logWeight({ kg: 5 }), /between 25 and 400 kg/);
     refused(() => s.logMeasurements({ waist: 900 }), /between 4 and 98 in/);
     refused(() => s.logWorkout({ name: 'Run', exercises: [{ name: 'Run', sets: [{ km: 5000 }] }] }), /between 0 and 621 mi/);
   });

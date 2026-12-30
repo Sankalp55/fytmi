@@ -1,4 +1,4 @@
-import { h, api, toast, weight, weightNumber, length, number, unit, toUser, dateShort, dateLong, weekdayShort, addDays, choices, iconButton } from '../lib/ui.js';
+import { h, api, toast, weight, weightNumber, length, number, dateShort, dateLong, weekdayShort, addDays, choices, iconButton } from '../lib/ui.js';
 import { lineChart, sparkline } from '../lib/charts.js';
 import { weightDialog, measureDialog, MEASURES } from '../lib/forms.js';
 import { play, still, EASE } from '../lib/motion.js';
@@ -10,7 +10,8 @@ const FIRST_ROWS = 14;
 let showAll = false;
 
 /** Always one decimal, so a column of weights lines up. */
-const inColumn = (kg) => [toUser.weight(kg).toFixed(1), h('span', { class: 'body-unit' }, ` ${unit.weight}`)];
+const oneDecimal = (kg) => Number(weightNumber(kg)).toFixed(1); // rounded as everywhere else, with a zero to line up
+const inColumn = (kg) => [oneDecimal(kg), h('span', { class: 'body-unit' }, ' kg')];
 const measure = (key, n) => (key === 'body_fat' ? `${number(n, 1)}%` : length(n));
 /** ["3.2 kg", "down"], or null when it rounds to no change. */
 function moved(diff, show) {
@@ -69,20 +70,20 @@ function weightCard({ all, shown, range, setRange, empty }, ctx) {
   }
   const first = shown[0];
   const target = ['lose', 'gain'].includes(goal?.kind) ? goal.target_kg : null;
-  const points = (key) => shown.map((w) => ({ date: w.date, y: toUser.weight(w[key]) }));
+  const points = (key) => shown.map((w) => ({ date: w.date, y: w[key] }));
   return h('section', { class: 'card is-body' }, title,
     h('div', { class: 'body-now' },
-      h('div', { class: 'stack-s', style: { gap: '2px' } }, h('div', { class: 'muted' }, 'Trend weight'), h('div', {}, h('span', { class: 'huge' }, weightNumber(last.trend)), ' ', h('span', { class: 'unit' }, unit.weight))),
+      h('div', { class: 'stack-s', style: { gap: '2px' } }, h('div', { class: 'muted' }, 'Trend weight'), h('div', {}, h('span', { class: 'huge' }, weightNumber(last.trend)), ' ', h('span', { class: 'unit' }, 'kg'))),
       h('dl', { class: 'body-facts' },
         // Measured on the numbers shown, as in the goal's sentence.
-        shown.length > 1 && fact(`Since ${dateShort(first.date, today)}`, moved(Number(weightNumber(last.trend)) - Number(weightNumber(first.trend)), (n) => `${number(n, 1)} ${unit.weight}`)),
+        shown.length > 1 && fact(`Since ${dateShort(first.date, today)}`, moved(Number(weightNumber(last.trend)) - Number(weightNumber(first.trend)), (n) => `${number(n, 1)} kg`)),
         status?.rate != null && fact('Pace, last 4 weeks', moved(status.rate, weight), ' a week'))),
     shown.length > 1
       ? h('div', { class: 'body-chart' }, lineChart({
         label: `Weight from ${dateShort(first.date, today)} to ${dateShort(last.date, today)}. The trend went from ${weight(first.trend)} to ${weight(last.trend)}. The same numbers are in the weigh-ins table below.`,
         series: [{ name: 'Trend', color: 'var(--body)', points: points('trend') }, { name: 'Weigh-ins', color: 'var(--body)', points: points('kg'), dots: true }],
-        ref: target && { value: toUser.weight(target), label: `Goal ${weight(target)}` },
-        format: (v, axis) => (axis ? number(v, 1) : `${v.toFixed(1)} ${unit.weight}`), today, height: 280, table: false }))
+        ref: target && { value: target, label: `Goal ${weight(target)}` },
+        format: (v, axis) => (axis ? number(v, 1) : `${oneDecimal(v)} kg`), today, height: 280, table: false }))
       : h('p', { class: 'empty' }, all.length > 1 ? `Only one weigh-in in ${PAST[range]}. Choose a longer time to see the line.` : 'Add one more weigh-in and the line starts here.'),
     shown.length > 1 && h('p', { class: 'muted prose' }, 'Daily weight jumps around with water and food. The trend smooths that out.'));
 }

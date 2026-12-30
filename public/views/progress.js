@@ -1,4 +1,4 @@
-import { h, api, weight, weightNumber, length, number, unit, toUser, dateShort, dateFull, addDays, daysBetween } from '../lib/ui.js';
+import { h, api, weight, weightNumber, length, number, dateShort, dateFull, addDays, daysBetween } from '../lib/ui.js';
 import { lineChart, barChart } from '../lib/charts.js';
 import { goalWords, goalEnds, goalTitle } from '../lib/words.js';
 import { weightDialog } from '../lib/forms.js';
@@ -37,7 +37,7 @@ export function reportLines({ today, goal, weights, weeks, lifts }) {
   function body() {
     const trendOn = (d) => weights.findLast((w) => w.date <= d && daysBetween(w.date, d) <= 7)?.trend;
     // Measured on the numbers shown, as in the goal's sentence.
-    const moved = (to, from) => { const n = Number(weightNumber(to)) - Number(weightNumber(from)); return Math.abs(n) < 0.05 ? 'no change' : `${n < 0 ? 'down' : 'up'} ${one(Math.abs(n))} ${unit.weight}`; };
+    const moved = (to, from) => { const n = Number(weightNumber(to)) - Number(weightNumber(from)); return Math.abs(n) < 0.05 ? 'no change' : `${n < 0 ? 'down' : 'up'} ${one(Math.abs(n))} kg`; };
     const [a, b, c] = [last[3].end, addDays(last[0].start, -1), addDays(prior[0].start, -1)].map(trendOn);
     if (a != null && b != null) return { now: `${cap(moved(a, b))}.`, before: c == null ? '' : `In the 4 weeks before, ${moved(b, c)}.` };
     const recent = weights.filter((w) => w.date >= last[0].start);
@@ -91,7 +91,7 @@ const part = (colour, title, words, ...evidence) => h('section', { class: `prog-
   h('div', { class: 'prog-words' }, h('h2', { class: colour && 'tag' }, title), words), h('div', { class: 'prog-evidence' }, evidence));
 const goTo = (href, text) => h('a', { class: 'link prog-link', href }, text);
 const p = (...text) => h('p', { class: 'muted' }, text);
-const inYours = (v, axis) => (axis ? number(v, 2) : `${number(v, 1)} ${unit.weight}`);
+const inYours = (v, axis) => (axis ? number(v, 2) : `${number(v, 1)} kg`);
 
 function weightPart({ goal, weights, weeks, measurements, today }) {
   let points = goal ? weights.filter((w) => w.date >= goal.start_date) : [];
@@ -108,8 +108,8 @@ function weightPart({ goal, weights, weeks, measurements, today }) {
     waist.length > 1 && p(`Waist: ${length(waist[0].waist)} on ${dateShort(waist[0].date, today)}, ${length(waist.at(-1).waist)} on ${dateShort(waist.at(-1).date, today)}.`)],
   lineChart({
     label: `Weight. ${fromTo}${target ? ` Target ${weight(target)}.` : ''}`, today, format: inYours, height: 250,
-    series: [{ name: 'Weigh-in', color: 'var(--body)', dots: true, points: points.map((w) => ({ date: w.date, y: toUser.weight(w.kg) })) }, { name: 'Trend', color: 'var(--body)', points: points.map((w) => ({ date: w.date, y: toUser.weight(w.trend) })) }],
-    ref: target && { value: toUser.weight(target), label: `Target ${weight(target)}` },
+    series: [{ name: 'Weigh-in', color: 'var(--body)', dots: true, points: points.map((w) => ({ date: w.date, y: w.kg })) }, { name: 'Trend', color: 'var(--body)', points: points.map((w) => ({ date: w.date, y: w.trend })) }],
+    ref: target && { value: target, label: `Target ${weight(target)}` },
   }));
 }
 
@@ -123,8 +123,8 @@ function goalLiftPart({ goal, lifts, today }) {
   if (best.size < 2) return part('is-training', name, text, p(`The line starts after you log ${goal.lift_name} with weight on 2 days.`), goTo('/workouts', 'Go to Workouts'));
   return part('is-training', name, text, lineChart({
     label: `${name}, estimated one-rep max. Target ${weight(goal.lift_target_kg)}.`, today, format: inYours, height: 250,
-    series: [{ name: 'Estimated max', color: 'var(--training)', points: [...best].map(([date, est]) => ({ date, y: toUser.weight(est) })) }],
-    ref: { value: toUser.weight(goal.lift_target_kg), label: `Target ${weight(goal.lift_target_kg)}` },
+    series: [{ name: 'Estimated max', color: 'var(--training)', points: [...best].map(([date, est]) => ({ date, y: est })) }],
+    ref: { value: goal.lift_target_kg, label: `Target ${weight(goal.lift_target_kg)}` },
   }));
 }
 

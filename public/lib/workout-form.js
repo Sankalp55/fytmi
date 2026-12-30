@@ -1,5 +1,5 @@
 // Add or change a workout. People use this between sets, so it fills in what they did last time.
-import { h, api, field, choiceRow, formDialog, values, readNumber, logName, icon, iconButton, toast, unit, toUser, fromUser, weightNumber, dateShort } from './ui.js';
+import { h, api, field, choiceRow, formDialog, values, readNumber, logName, icon, iconButton, toast, unit, toUser, fromUser, dateShort } from './ui.js';
 import { setsText } from './forms.js';
 import { measureParts, moveParts, unfold, slideIn } from './effects.js';
 
@@ -8,7 +8,7 @@ const tidy = (n) => String(Math.round(n * 100) / 100);
 const COLUMNS = {
   sets: [
     { key: 'reps', head: () => 'Reps', say: () => 'reps', show: tidy, read: (v) => v, keys: 'numeric' },
-    { key: 'kg', head: () => `Weight (${unit.weight})`, say: () => `weight in ${unit.weight}`, show: (v) => weightNumber(v, unit.imperial ? 1 : 2), read: fromUser.weight, keys: 'decimal' },
+    { key: 'kg', head: () => 'Weight (kg)', say: () => 'weight in kg', show: tidy, read: (v) => v, keys: 'decimal' },
   ],
   time: [
     { key: 'minutes', head: () => 'Minutes', say: () => 'minutes', show: tidy, read: (v) => v, keys: 'decimal' },
@@ -120,7 +120,7 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
       rows = new Map(ex.sets.map((s, n) => [s, h('div', { class: 'workout-form-set' }, h('span', { class: 'num', 'aria-hidden': 'true' }, n + 1),
         columns.map((c) => {
           const input = h('input', { inputmode: c.keys, autocomplete: 'off', enterkeyhint: 'next', value: s[c.key] == null ? '' : typeof s[c.key] === 'string' ? s[c.key] : c.show(s[c.key]), onfocus: (e) => e.target.select(),
-            // Only a number you type is converted, so opening and saving in pounds never shifts what was stored in kilos.
+            // Only a number you type is converted, so opening and saving in miles never shifts what was stored in kilometres.
             // Something that isn't a number stays as the text it is, for Save to point at.
             oninput: (e) => {
               ex.auto = false;

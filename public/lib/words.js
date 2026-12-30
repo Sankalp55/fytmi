@@ -1,5 +1,5 @@
 // Says where the goal stands, in one place, so every screen uses the same sentence.
-import { weight, weightNumber, number, unit, dateShort, dateFull, addDays } from './ui.js';
+import { weight, weightNumber, number, dateShort, dateFull, addDays } from './ui.js';
 
 const days = (n) => { const a = Math.abs(n); return a < 14 ? `${a} ${a === 1 ? 'day' : 'days'}` : `${Math.round(a / 7)} weeks`; };
 
@@ -20,7 +20,7 @@ export function goalWords(goal, s, today) {
   if (s.now == null) return { lead: `Your goal is ${what}.`, rest: lift ? `Log a set of ${goal.lift_name} to see where you stand.` : 'Log your weight to see where you stand.' };
   // Measured on the numbers shown beside it.
   const moved = (Number(weightNumber(s.now)) - Number(weightNumber(s.start))) * (up ? 1 : -1);
-  const lead = moved >= 0.05 ? `${number(moved, 1)} ${unit.weight} ${up ? 'up' : 'down'}, ${weight(s.remaining)} to go.` : `${weight(s.remaining)} to go.`;
+  const lead = moved >= 0.05 ? `${number(moved, 1)} kg ${up ? 'up' : 'down'}, ${weight(s.remaining)} to go.` : `${weight(s.remaining)} to go.`;
   const by = s.projectedDate && dateShort(s.projectedDate, today);
   const rest = {
     'no-data': lift ? 'After two weeks of training you’ll see a finish date here.' : 'After a week of weigh-ins you’ll see a finish date here.',
@@ -35,7 +35,7 @@ export function goalWords(goal, s, today) {
 /** The number the goal is about, and its name. */
 export function goalNumber(goal, s) {
   if (goal.kind === 'maintain') return { label: 'Weeks on target', value: String(s.now ?? 0), unit: `of ${s.weeks?.length || 1}` };
-  return { label: goal.kind === 'strength' ? `${goal.lift_name}, estimated max` : 'Trend weight', value: s.now == null ? '–' : weightNumber(s.now), unit: unit.weight };
+  return { label: goal.kind === 'strength' ? `${goal.lift_name}, estimated max` : 'Trend weight', value: s.now == null ? '–' : weightNumber(s.now), unit: 'kg' };
 }
 /** The two ends under the barbell. */
 export function goalEnds(goal, s, today) {

@@ -92,17 +92,16 @@ export async function undo(change, from = log) {
   }
 }
 
-/* ---- units: stored in kg and cm, shown in yours ---- */
+/* ---- units: weight is always in kg. Lengths and distances are stored in cm and km, and shown in yours ---- */
 let imperial = false;
 export const setUnits = (u) => { imperial = u === 'imperial'; };
-const LB = 0.45359237;
 const trim = (n, d) => { const r = Math.round(n * 10 ** d) / 10 ** d; return String(Object.is(r, -0) ? 0 : r); };
-export const unit = { get weight() { return imperial ? 'lb' : 'kg'; }, get length() { return imperial ? 'in' : 'cm'; }, get distance() { return imperial ? 'mi' : 'km'; }, get imperial() { return imperial; } };
-export const toUser = { weight: (kg) => (imperial ? kg / LB : kg), length: (cm) => (imperial ? cm / 2.54 : cm), distance: (km) => (imperial ? km / 1.609344 : km) };
-export const fromUser = { weight: (v) => (imperial ? v * LB : v), length: (v) => (imperial ? v * 2.54 : v), distance: (v) => (imperial ? v * 1.609344 : v) };
+export const unit = { get length() { return imperial ? 'in' : 'cm'; }, get distance() { return imperial ? 'mi' : 'km'; }, get imperial() { return imperial; } };
+export const toUser = { length: (cm) => (imperial ? cm / 2.54 : cm), distance: (km) => (imperial ? km / 1.609344 : km) };
+export const fromUser = { length: (v) => (imperial ? v * 2.54 : v), distance: (v) => (imperial ? v * 1.609344 : v) };
 /** "81.2" and "81.2 kg" */
-export const weightNumber = (kg, d = 1) => trim(toUser.weight(kg), d);
-export const weight = (kg, d = 1) => (kg == null ? '–' : `${weightNumber(kg, d)} ${unit.weight}`);
+export const weightNumber = (kg, d = 1) => trim(kg, d);
+export const weight = (kg, d = 1) => (kg == null ? '–' : `${weightNumber(kg, d)} kg`);
 export const length = (cm) => (cm == null ? '–' : `${trim(toUser.length(cm), 1)} ${unit.length}`);
 export const distance = (km) => (km == null ? '–' : `${trim(toUser.distance(km), 2)} ${unit.distance}`);
 export const number = (n, d = 0) => (n == null ? '–' : Number(trim(n, d)).toLocaleString('en-GB'));

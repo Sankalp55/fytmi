@@ -7,12 +7,12 @@ const dateField = (value, today) => field('Date', { name: 'date', type: 'date', 
 export function weightDialog({ today, date = today, kg, last }) {
   // Changing a weight keeps its day: a new day would be a second weigh-in, not a change.
   return formDialog(kg ? 'Change weight' : 'Add weight', h('div', { class: 'fields' },
-    field('Weight', { name: 'w', type: 'number', unit: unit.weight, value: kg ? weightNumber(kg) : null, placeholder: last ? weightNumber(last) : '' }), kg ? h('p', { class: 'muted', style: { 'padding-bottom': '11px' } }, dateFull(date)) : dateField(date, today)), {
+    field('Weight', { name: 'w', type: 'number', unit: 'kg', value: kg ? weightNumber(kg) : null, placeholder: last ? weightNumber(last) : '' }), kg ? h('p', { class: 'muted', style: { 'padding-bottom': '11px' } }, dateFull(date)) : dateField(date, today)), {
     submit: (v) => {
       if (v.w == null) throw new Error('Type your weight.');
       if (!kg && !v.date) throw new Error('Pick the day.');
       if (kg && v.w === Number(weightNumber(kg))) return null; // shown rounded, so saving it untouched would change it
-      return api('POST', '/api/weights', { kg: fromUser.weight(v.w), date: kg ? date : v.date });
+      return api('POST', '/api/weights', { kg: v.w, date: kg ? date : v.date });
     },
   });
 }
@@ -81,10 +81,10 @@ export function mealDialog({ today, date = today, slot = slotNow(), meal, foods 
 }
 
 /** "3 × 8 at 70 kg", "8, 8, 7 at 70 kg", "5.2 km in 31 min" */
-const load = (kg) => weightNumber(kg, unit.imperial ? 1 : 2);
+const load = (kg) => weightNumber(kg, 2);
 const repsText = (n) => `${n ?? '–'} ${n === 1 ? 'rep' : 'reps'}`;
-const setText = (s) => (s.kg ? `${s.reps ?? '–'} × ${load(s.kg)} ${unit.weight}` : repsText(s.reps));
-const timeText = (s) => [s.km != null && `${Math.round(toUser.distance(s.km) * 100) / 100} ${unit.distance}`, s.minutes != null && `${s.minutes} min`].filter(Boolean).join(' in ') + (s.kg ? ` with ${load(s.kg)} ${unit.weight}` : '') + (s.reps ? ` for ${repsText(s.reps)}` : '');
+const setText = (s) => (s.kg ? `${s.reps ?? '–'} × ${load(s.kg)} kg` : repsText(s.reps));
+const timeText = (s) => [s.km != null && `${Math.round(toUser.distance(s.km) * 100) / 100} ${unit.distance}`, s.minutes != null && `${s.minutes} min`].filter(Boolean).join(' in ') + (s.kg ? ` with ${load(s.kg)} kg` : '') + (s.reps ? ` for ${repsText(s.reps)}` : '');
 export function setsText(sets) {
   if (!sets.length) return '';
   const timed = (s) => s.km != null || s.minutes != null;
@@ -92,8 +92,8 @@ export function setsText(sets) {
   const kgs = [...new Set(sets.map((s) => s.kg ?? null))];
   const reps = sets.map((s) => s.reps ?? '–');
   const same = new Set(reps).size === 1;
-  if (kgs.length === 1) return `${same ? `${sets.length} × ${reps[0]}` : reps.join(', ')}${kgs[0] ? ` at ${load(kgs[0])} ${unit.weight}` : ''}`;
+  if (kgs.length === 1) return `${same ? `${sets.length} × ${reps[0]}` : reps.join(', ')}${kgs[0] ? ` at ${load(kgs[0])} kg` : ''}`;
   // With a set that has no weight, one "kg" at the end would read as if its reps were kilos.
-  return sets.some((s) => !s.kg) ? sets.map(setText).join(', ') : `${sets.map((s) => `${s.reps ?? '–'} × ${load(s.kg)}`).join(', ')} ${unit.weight}`;
+  return sets.some((s) => !s.kg) ? sets.map(setText).join(', ') : `${sets.map((s) => `${s.reps ?? '–'} × ${load(s.kg)}`).join(', ')} kg`;
 }
 export { dateShort };

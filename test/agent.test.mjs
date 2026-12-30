@@ -100,6 +100,12 @@ describe('stopping', () => {
 
 describe('what Claude is given', () => {
   const report = async (text = 'report') => JSON.parse((await turn(text)).m.text);
+  test('weight stays in kg, and a height said in feet doesn’t switch the units', async () => {
+    const { args } = await report();
+    const rules = args[args.indexOf('--system-prompt') + 1];
+    assert.match(rules, /Weight is always in kg/);
+    assert.match(rules, /gives their height as 5'9 isn't asking for that/);
+  });
   test('no files, no shell, no web: only the log', async () => {
     const { args, cwd } = await report();
     const after = (flag) => args[args.indexOf(flag) + 1];
@@ -143,7 +149,7 @@ describe('what Claude is given', () => {
     assert.ok(c.goal.kcal > 0 && c.goal_status.state);
     assert.equal(c.units, 'kg and cm');
     store.saveProfile({ units: 'imperial' });
-    assert.match(JSON.parse(contextFor(store)).units, /lb/);
+    assert.equal(JSON.parse(contextFor(store)).units, 'kg, ft and in');
   });
 });
 

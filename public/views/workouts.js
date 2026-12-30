@@ -1,4 +1,4 @@
-import { h, api, field, weight, weightNumber, number, unit, toUser, dateShort, weekdayShort } from '../lib/ui.js';
+import { h, api, field, weight, weightNumber, number, dateShort, weekdayShort } from '../lib/ui.js';
 import { barChart, lineChart } from '../lib/charts.js';
 import { setsText } from '../lib/forms.js';
 import { workoutDialog } from '../lib/workout-form.js';
@@ -77,15 +77,15 @@ function strengthSection({ lifts, weeks }, ctx) {
       h('div', { class: 'stack-s' }, h('div', { class: 'muted' }, 'Estimated max'), h('div', { class: 'big' }, weight(now.est)),
         h('p', { class: 'muted small' }, `The most you could lift once, worked out from your sets on ${on(now.date, today)}.`)),
       h('p', { class: 'prose' }, points.length === 1 ? 'This was your first time. Do it again to see a change.'
-        : Math.abs(moved) < 0.05 ? `The same as ${since}.` : `${moved > 0 ? 'Up' : 'Down'} ${number(Math.abs(moved), 1)} ${unit.weight} since ${since}.`),
-      h('p', { class: 'prose' }, `Best set: ${plural(best.reps, 'rep')} at ${weight(best.kg, unit.imperial ? 1 : 2)} on ${on(best.date, today)}.`)),
+        : Math.abs(moved) < 0.05 ? `The same as ${since}.` : `${moved > 0 ? 'Up' : 'Down'} ${number(Math.abs(moved), 1)} kg since ${since}.`),
+      h('p', { class: 'prose' }, `Best set: ${plural(best.reps, 'rep')} at ${weight(best.kg, 2)} on ${on(best.date, today)}.`)),
     h('div', { class: 'stack' },
       h('h3', {}, `${lift.name}, estimated max`),
       lineChart({
         label: `${lift.name}, estimated max from ${weight(first.est)} on ${dateShort(first.date, today)} to ${weight(latest.est)} on ${dateShort(latest.date, today)}`,
-        series: [{ name: 'Estimated max', color: 'var(--training)', points: points.map((p) => ({ date: p.date, y: toUser.weight(p.est) })) }],
-        ref: target && { value: toUser.weight(target), label: `Your goal, ${weight(target)}` },
-        format: (v, axis) => `${Math.round(v * 10) / 10}${axis ? '' : ` ${unit.weight}`}`, today, height: 250,
+        series: [{ name: 'Estimated max', color: 'var(--training)', points: points.map((p) => ({ date: p.date, y: p.est })) }],
+        ref: target && { value: target, label: `Your goal, ${weight(target)}` },
+        format: (v, axis) => `${Math.round(v * 10) / 10}${axis ? '' : ' kg'}`, today, height: 250,
       })));
 }
 

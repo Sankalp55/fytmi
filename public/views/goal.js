@@ -1,5 +1,5 @@
 // Goal and me. Until there is a goal this is also the first screen: it asks what you want and works out your food for each day.
-import { h, api, addDays, choices, dateFull, dateShort, field, formDialog, fromUser, icon, iconButton, number, readNumber as parse, toast, unit, weightNumber } from '../lib/ui.js';
+import { h, api, addDays, choices, dateFull, dateShort, field, formDialog, icon, iconButton, number, readNumber as parse, toast, weightNumber } from '../lib/ui.js';
 import { barbell } from '../lib/charts.js';
 import { weightDialog } from '../lib/forms.js';
 import { goalEnds, goalTitle, goalWords } from '../lib/words.js';
@@ -10,16 +10,15 @@ import { lean } from './photos.js';
 const KINDS = [['lose', 'Lose weight', 'Get down to a target weight'], ['gain', 'Build muscle', 'Get up to a target weight'], ['strength', 'Get stronger', 'Lift more on one exercise'], ['maintain', 'Keep training', 'Train a set number of times a week']];
 const SEXES = [['male', 'Male'], ['female', 'Female'], ['other', 'Prefer not to say']];
 const ACTIVITY = [['low', 'Low', 'Sitting most of the day, little exercise'], ['light', 'Light', 'Some walking, or training 1 or 2 days a week'], ['moderate', 'Moderate', 'Training 3 to 5 days a week'], ['high', 'High', 'Hard training most days, or physical work']];
-const UNITS = [['metric', 'kg and cm'], ['imperial', 'lb, ft and in']];
+const UNITS = [['metric', 'kg and cm'], ['imperial', 'kg, ft and in']];
 const TOPICS = [['health', 'Health'], ['food', 'Food'], ['training', 'Training'], ['life', 'Life']];
 const MODELS = { opus: ['Opus', 'The most capable'], sonnet: ['Sonnet', 'Balanced'], haiku: ['Haiku', 'The fastest'] };
 const LIFTS = ['Bench press', 'Back squat', 'Deadlift', 'Overhead press', 'Barbell row', 'Pull-up'];
 const MACROS = [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']];
 
-const LB = 0.45359237;
 const tidy = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const listed = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
-const kgText = (kg, imperial) => (imperial ? `${tidy(kg / LB)} lb` : `${tidy(kg)} kg`);
+const kgText = (kg) => `${tidy(kg)} kg`;
 const feet = (cm) => { const t = Math.round(cm / 2.54); return [Math.floor(t / 12), t % 12]; };
 const heightText = (cm, imperial) => (imperial ? `${feet(cm)[0]} ft ${feet(cm)[1]} in` : `${tidy(cm)} cm`);
 /** A choice with a line under it that says what it means. */
@@ -27,24 +26,20 @@ const explained = ([v, name, text]) => [v, [h('b', {}, name), h('small', {}, tex
 
 /* ---- what has been typed ---- */
 
-/** A goal and a person, still being typed. Amounts keep the units they were typed in, so switching units back and forth changes nothing. */
+/** A goal and a person, still being typed. A height keeps the units it was typed in, so switching units back and forth changes nothing. */
 class Draft {
   constructor(known) { this.known = known; this.typed = {}; this.problems = {}; this.answer = null; this.failed = ''; }
   get imperial() { return this.text('units') === 'imperial'; }
   text(k) { return String(this.typed[k] ?? this.known[k] ?? ''); }
   kg(k) {
     const t = this.typed[k];
-    if (!t) return (k === 'lift_start_kg' ? this.known.lifts.find((l) => l.name.toLowerCase() === this.text('lift_name').trim().toLowerCase())?.best.est : this.known[k]) ?? null;
-    const n = parse(t.text);
-    return n != null && t.imperial ? n * LB : n;
+    if (t == null) return (k === 'lift_start_kg' ? this.known.lifts.find((l) => l.name.toLowerCase() === this.text('lift_name').trim().toLowerCase())?.best.est : this.known[k]) ?? null;
+    return parse(t);
   }
   kgShown(k) {
-    const t = this.typed[k];
     const v = this.kg(k);
-    if (t && (t.imperial === this.imperial || Number.isNaN(v))) return t.text;
-    return v == null ? '' : String(tidy(this.imperial ? v / LB : v));
+    return this.typed[k] ?? (v == null ? '' : String(tidy(v)));
   }
-  setKg(k, text) { this.typed[k] = { text, imperial: this.imperial }; }
   /** Height as the texts in its fields: [cm] or [ft, in]. */
   get heightShown() {
     const t = this.typed.height;
@@ -70,7 +65,7 @@ class Draft {
       const v = this.kg(k);
       if (v == null) { if (needed) out[k] = { missing: name }; return null; }
       if (v >= lo && v <= hi) return v;
-      out[k] = { wrong: `Your ${name} needs to be between ${this.imperial ? `${Math.ceil(lo / LB)} and ${Math.floor(hi / LB)} lb` : `${lo} and ${hi} kg`}.` };
+      out[k] = { wrong: `Your ${name} needs to be between ${lo} and ${hi} kg.` };
       return null;
     };
     if (kind === 'lose' || kind === 'gain') {
@@ -189,13 +184,13 @@ function draftFields(draft, { goal, about, name, changed = () => {} }) {
     f.append(h('p', { class: 'error small', id }, say(draft.problems[k])));
     return f;
   };
-  const amount = (k, label, props) => input(k, label, { value: draft.kgShown(k), set: (v) => draft.setKg(k, v), unit: draft.imperial ? 'lb' : 'kg', inputmode: 'decimal', ...props });
+  const amount = (k, label, props) => input(k, label, { value: draft.kgShown(k), unit: 'kg', inputmode: 'decimal', ...props });
   const pick = (k, legend, options, then = changed) => choices(legend, k, options, draft.text(k), (v) => { draft.typed[k] = v; then(); });
   const units = (legend) => pick('units', legend, UNITS, () => { paint(); changed(); });
 
   /** Fills in your best from the log when you name a lift you have trained. */
   const fillBest = () => {
-    if (draft.typed.lift_start_kg) return;
+    if (draft.typed.lift_start_kg != null) return;
     const best = draft.kgShown('lift_start_kg');
     box.querySelector('[name=lift_start_kg]').value = best;
     if (best) unmark('lift_start_kg');
@@ -297,8 +292,8 @@ function previewBox(draft, useDate) {
     if (!s.ok) return missing(s.missing.map((m) => (m === 'weight' ? 'current weight' : m)));
     const less = s.maintenance - s.kcal;
     const moving = Boolean(s.rate && goal.target_kg);
-    const pace = kgText(Math.abs(s.rate), draft.imperial);
-    const there = moving && kgText(goal.target_kg, draft.imperial);
+    const pace = kgText(Math.abs(s.rate));
+    const there = moving && kgText(goal.target_kg);
     const day = moving && !s.notes.length && dateShort(goal.target_date ?? addDays(today, Math.ceil(((goal.target_kg - goal.start_kg) / s.rate) * 7)), today);
     return [
       h('div', {}, h('span', { class: 'huge' }, number(s.kcal)), ' ', h('span', { class: 'unit' }, 'kcal')),
@@ -454,7 +449,7 @@ function changeGoalDialog(data, ctx) {
   const own = h('div', { class: 'fields goal-own', hidden: !g.own_targets }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: g.kcal }), MACROS.map(([k, name]) => field(name, { name: k, type: 'number', unit: 'g', value: g[k] })));
   formDialog('Change goal', [
     h('div', { class: 'fields' },
-      shown != null && [field(lift ? `Target for ${g.lift_name}` : 'Target weight', { name: 'target', type: 'number', unit: unit.weight, value: shown }), field('Target date (optional)', { name: 'date', type: 'date', min: addDays(today, 1), value: g.target_date })],
+      shown != null && [field(lift ? `Target for ${g.lift_name}` : 'Target weight', { name: 'target', type: 'number', unit: 'kg', value: shown }), field('Target date (optional)', { name: 'date', type: 'date', min: addDays(today, 1), value: g.target_date })],
       field('Workouts a week', { name: 'workouts', type: 'number', min: 1, max: 7, value: g.workouts_per_week })),
     field('Why does this matter to you? (optional)', { name: 'why', value: g.why, maxlength: 300 }),
     choices('Food targets for each day', 'targets', [['auto', 'Work them out for me'], ['own', 'I’ll set them']], g.own_targets ? 'own' : 'auto', (v) => { own.hidden = v !== 'own'; }), own], {
@@ -464,9 +459,8 @@ function changeGoalDialog(data, ctx) {
       if (!Number.isInteger(v.workouts)) throw new Error('Type a whole number from 1 to 7 for workouts a week.');
       if (shown != null) {
         if (v.target == null) throw new Error(lift ? 'Add your target lift.' : 'Add your target weight.');
-        const kg = fromUser.weight(v.target);
-        if (kg < lo || kg > hi) throw new Error(`The target needs to be between ${Math.ceil(Number(weightNumber(lo)))} and ${Math.floor(Number(weightNumber(hi)))} ${unit.weight}.`);
-        if (v.target !== shown) body[lift ? 'lift_target_kg' : 'target_kg'] = kg;
+        if (v.target < lo || v.target > hi) throw new Error(`The target needs to be between ${lo} and ${hi} kg.`);
+        if (v.target !== shown) body[lift ? 'lift_target_kg' : 'target_kg'] = v.target;
         if (form.elements.date.validity.badInput) throw new Error('Finish the date, or clear it.');
         body.target_date = v.date || null;
       }
@@ -526,7 +520,7 @@ function goalCard(data, ctx) {
   const useDate = async (target_date) => { try { toast('Date changed', { change: await patchGoal({ target_date }, data.weights) }); ctx.refresh(); } catch (e) { toast(e.message); } };
   return h('section', { class: 'card goal-card', 'aria-labelledby': 'goal-title' },
     h('div', { class: 'goal-now' },
-      h('div', {}, h('h2', { id: 'goal-title' }, g.kind === 'strength' ? `Get stronger: ${g.lift_name}` : goalTitle(g)), h('div', {}, h('span', { class: 'huge' }, target), ' ', h('span', { class: 'unit' }, habit ? `${target === 1 ? 'workout' : 'workouts'} a week` : unit.weight))),
+      h('div', {}, h('h2', { id: 'goal-title' }, g.kind === 'strength' ? `Get stronger: ${g.lift_name}` : goalTitle(g)), h('div', {}, h('span', { class: 'huge' }, target), ' ', h('span', { class: 'unit' }, habit ? `${target === 1 ? 'workout' : 'workouts'} a week` : 'kg'))),
       h('p', { class: 'prose' }, h('strong', {}, words.lead), ' ', words.rest)),
     h('div', { class: 'stack' }, barbell(status, `${status.plates} of 10 plates loaded. ${words.lead}`), h('div', { class: 'ends' }, h('span', {}, ends[0]), h('span', {}, ends[1]))),
     tell && h('div', { class: 'goal-note', role: 'status' }, tell.notes.map((n) => h('p', { class: 'prose' }, n)),

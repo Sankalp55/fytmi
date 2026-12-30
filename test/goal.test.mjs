@@ -188,12 +188,13 @@ describe('daily calories', () => {
     assert.ok(strong.kcal > base.kcal && strong.kcal < base.kcal * 1.1);
     assert.ok(suggest(person(), { kind: 'gain', target_kg: 90 }, 80).kcal > strong.kcal);
   });
-  test('the pace is shown in the person’s own units', () => {
+  test('weight is in kg, also for someone who uses feet and inches', () => {
     const t = suggest(person({ units: 'imperial' }), { kind: 'lose', target_kg: 70, target_date: day(14) }, 80);
-    assert.match(t.notes[0], /11\.02 lb a week/);
-    assert.doesNotMatch(t.notes[0], /kg/);
-    assert.match(suggest(person({ units: 'imperial', height_cm: 170 }), { kind: 'lose', target_kg: 45 }, 60).notes[0], /117\.9 lb/);
-    assert.match(suggest(person({ units: 'imperial' }), { kind: 'gain', target_kg: 90, target_date: day(14) }, 80).notes[0], /lb/);
+    assert.match(t.notes[0], /5 kg a week/);
+    assert.match(suggest(person({ units: 'imperial', height_cm: 170 }), { kind: 'lose', target_kg: 45 }, 60).notes[0], /53\.5 kg/);
+    const gain = suggest(person({ units: 'imperial' }), { kind: 'gain', target_kg: 90, target_date: day(14) }, 80);
+    assert.match(gain.notes[0], /kg/);
+    assert.doesNotMatch([...t.notes, ...gain.notes].join(), /lb/);
   });
 
   test('is safe and adds up for every kind of person', () => {
@@ -276,7 +277,7 @@ describe('goal status, weight', () => {
     assert.equal(status(weightGoal({ target_kg: 81, target_date: day(-5) }), losing).state, 'reached', 'even after the date');
     assert.equal(status(weightGoal({ kind: 'gain', start_kg: 70, target_kg: 72 }), line(28, 73, 0.1)).state, 'reached');
   });
-  test('hitting the exact number in pounds counts', () => {
+  test('a target said in pounds counts when you hit it', () => {
     // 172 lb is 78.0179 kg and is stored as 78.02.
     assert.equal(status(weightGoal({ target_kg: 172 * 0.45359237 }), line(28, 78.02, 0)).state, 'reached');
     const s = status(weightGoal({ target_kg: 80 }), line(28, 80.04, 0));
@@ -333,7 +334,7 @@ describe('found in review', () => {
     assert.ok(up.remaining > 2);
     assert.equal(status(weightGoal({ kind: 'gain', start_kg: 80.2, target_kg: 80 }), line(28, 81, 0)).state, 'reached');
   });
-  test('keeps two decimals, so pounds match on every screen', () => {
+  test('keeps two decimals, so the numbers match on every screen', () => {
     const s = status(weightGoal({ start_kg: 82.84, target_kg: 75 }), line(28, 82.84, -0.05));
     assert.equal(s.now, G.round(s.now, 2));
     assert.ok(Math.abs(s.start + s.changed - s.now) < 0.011);
