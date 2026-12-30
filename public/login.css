@@ -1,0 +1,53 @@
+/* The way in: logging in and signing up. One column in the middle, as on Apple's own sign-in pages. A barbell runs behind the form, and gets a pair of plates for every box you fill in. */
+.door { --top: max(28px, calc(50dvh - 350px)); --logo: 58px; --gap: 30px; position: relative; display: flex; flex-direction: column; align-items: center; min-height: 100dvh; padding: var(--top) 24px 40px; overflow-x: clip; }
+.door-wall { display: flex; justify-content: center; height: var(--logo); margin-bottom: var(--gap); }
+.door-wall .logo { width: auto; height: var(--logo); overflow: visible; }
+
+/* ---- the barbell ---- */
+/* It hangs from the top like the form, so a message under a box doesn't move it. */
+.door-bar { position: absolute; left: 50%; top: calc(var(--top) + var(--logo) + var(--gap) + 96px); width: 860px; height: 176px; margin-left: -430px; }
+.door-bar::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 6px); height: 12px; border-radius: 6px; background: #C9CAD2; }
+.door-bar::after { content: ''; position: absolute; left: 194px; right: 194px; top: calc(50% - 22px); height: 44px; border: solid #AFB1BB; border-width: 0 12px; border-radius: 6px; }
+.door-plate { --tall: calc(176px - 34px * var(--n)); position: absolute; top: calc(50% - var(--tall) / 2); width: 36px; height: var(--tall); border-radius: 14px; background: rgb(245 49 127 / .14); }
+.door-plate.right { right: calc(150px - 42px * var(--n)); }
+.door-plate.left { left: calc(150px - 42px * var(--n)); }
+.door-plate i { position: absolute; inset: 0; border-radius: 14px; background: linear-gradient(#FF5C9A, #F5317F); }
+.door-plate:not(.on) i { visibility: hidden; }
+
+/* ---- the form ---- */
+.door-main { position: relative; z-index: 1; width: min(100%, 400px); outline: none; }
+.door-form { display: flex; flex-direction: column; gap: 16px; padding: 30px 28px 18px; border-radius: 34px; background-color: rgb(255 255 255 / .74); box-shadow: var(--rim), 0 0 0 .5px rgb(0 0 0 / .08), 0 20px 60px rgb(0 0 0 / .12); }
+.door-form h1 { font-size: 26px; text-align: center; }
+.door-form > h1 + .muted { margin-top: -8px; text-align: center; text-wrap: balance; }
+.door-form input:not([type=checkbox]) { min-height: 48px; border-radius: 14px; background-color: #fff !important; border-color: rgb(60 60 67 / .22); }
+.door-form .btn.main-action { min-height: 50px; margin-top: 6px; border-radius: 25px; font-size: 17px; }
+.door-form .field[data-wrong] input { border-color: var(--bad); }
+.door-form .field .error { color: var(--bad); font-size: 13px; }
+.door-form input:-webkit-autofill { box-shadow: inset 0 0 0 60px #F1F6FE; -webkit-text-fill-color: var(--ink); }
+.door-secret { position: relative; }
+.door-secret input { padding-right: 76px !important; }
+.door-secret button { position: absolute; right: 4px; top: 2px; min-width: 60px; min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--link); font-size: 15px; }
+.door-keep { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px 14px; border-radius: 18px; background: #fff; cursor: pointer; }
+.door-keep b { font-weight: 500; }
+.door-keep small { grid-column: 1 / -1; color: var(--ink-2); font-size: 13px; }
+.door-other { color: var(--ink-2); text-align: center; }
+.door-other a { display: inline-block; padding: 12px 0; color: var(--link); text-decoration: none; }
+.door-other a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.door-form details.data { align-self: center; margin: -8px 0 -14px; text-align: center; }
+.door-form details.data[open] { align-self: stretch; margin-bottom: 0; }
+.door-form code { display: block; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: #fff; font: 400 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  /* No room beside the form: a small barbell stands under the name. */
+  .door { --top: calc(24px + env(safe-area-inset-top)); --logo: 46px; padding: var(--top) 16px calc(24px + env(safe-area-inset-bottom)); }
+  .door-wall { flex-direction: column; align-items: center; gap: 18px; height: auto; margin-bottom: 20px; }
+  .door-bar { position: relative; left: auto; top: auto; width: 236px; height: 60px; margin: 0; }
+  .door-bar::before { top: calc(50% - 3.5px); height: 7px; }
+  .door-bar::after { left: 72px; right: 72px; top: calc(50% - 10px); height: 20px; border-width: 0 6px; border-radius: 3px; }
+  .door-plate { --tall: calc(60px - 12px * var(--n)); width: 15px; }
+  .door-plate, .door-plate i { border-radius: 6px; }
+  .door-plate.right { right: calc(53px - 18px * var(--n)); }
+  .door-plate.left { left: calc(53px - 18px * var(--n)); }
+  .door-main { width: min(100%, 440px); }
+  .door-form { padding: 26px 20px 14px; border-radius: 32px; }
+}

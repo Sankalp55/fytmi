@@ -4,12 +4,14 @@ import { createReadStream, existsSync, statSync, writeFileSync, rmSync, mkdtempS
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { pipeline } from 'node:stream';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Store, InputError, DATA_ROOT } from './lib/store.mjs';
-import { runTurn, findClaude, MODELS, DEFAULT_MODEL } from './lib/agent.mjs';
+import { InputError, DATA_ROOT } from './lib/store.mjs';
+import { runTurn, findClaude, MODELS } from './lib/agent.mjs';
 import { suggestTargets } from './lib/goal.mjs';
-import { fillExample } from './lib/example.mjs';
+import { Accounts, LOGIN_DAYS } from './lib/accounts.mjs';
+import { Person } from './lib/people.mjs';
 
 const run = promisify(execFile);
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), 'public');
@@ -20,36 +22,21 @@ const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-/* Your data and the example data are two separate folders, so looking around never touches your log. */
-const stores = {};
-let mode = 'mine';
-const open = (name) => (stores[name] ??= new Store(join(DATA_ROOT, name)));
-const store = () => open(mode);
-/** The example always ends today, so one made on an earlier day is made again. */
-function openExample() {
-  if (open('example').goal() && stores.example.setting('made') !== stores.example.today) {
-    // Only the files it made, never the whole folder: with REPBOOK_DATA set, there may be other things in it.
-    const x = stores.example;
-    const made = x.all('SELECT id FROM photos').flatMap((p) => [x.photoPath(p.id), x.photoPath(p.id, true)]);
-    x.close();
-    delete stores.example;
-    for (const f of [...made, ...['', '-wal', '-shm'].map((end) => join(DATA_ROOT, 'example', `repbook.db${end}`))]) rmSync(f, { force: true });
-  }
-  fillExample(open('example'));
+/* ---- who is asking ---- */
+const accounts = new Accounts(DATA_ROOT);
+const people = new Map();
+/** The person an account belongs to. Everything a request reads or saves goes through theirs. */
+function person(account) {
+  if (!people.has(account.id)) people.set(account.id, new Person(DATA_ROOT, account));
+  return people.get(account.id);
 }
-/** One choice of model, whichever log is open. */
-const model = () => open('mine').setting('model', DEFAULT_MODEL);
+// A login can also end in Terminal, with ./fit --password.
+setInterval(() => { for (const p of people.values()) { p.hangUp((key) => !accounts.has(key)); p.look(); } }, 1000).unref();
 
-/* ---- live updates: tells open pages when anything changes, including from the terminal ---- */
-const listeners = new Set();
-let version = null;
-const announce = () => { for (const res of listeners) res.write('data: changed\n\n'); };
-setInterval(() => {
-  // The day is part of it, so a page left open overnight moves on to the new one.
-  const v = `${mode}:${store().today}:${store().dataVersion()}`;
-  if (version !== null && v !== version) announce();
-  version = v;
-}, 1000).unref();
+// Cookies don't tell ports apart, so the name does: two copies of the app don't log each other out.
+const COOKIE = `fytmi_${PORT}`;
+const cookie = (res, token) => res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? LOGIN_DAYS * 86400 : 0}`);
+const tokenOf = (req) => (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
 
 /* ---- helpers ---- */
 const json = (res, status, body) => { res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
@@ -83,7 +70,8 @@ function sendFile(req, res, path, cache) {
   if (!existsSync(path) || !statSync(path).isFile()) return json(res, 404, { error: 'Not found.' });
   res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream', 'Content-Length': statSync(path).size, 'Cache-Control': cache });
   if (req.method === 'HEAD') return res.end();
-  return createReadStream(path).pipe(res);
+  // Closes the file when the browser goes away, and a file that has just been deleted ends this answer only.
+  return pipeline(createReadStream(path), res, () => {});
 }
 const isJpeg = (b) => b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
@@ -107,77 +95,84 @@ async function convert(raw) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-/* ---- the agent: one turn at a time ---- */
-let turn = null;
-async function chat(req, res) {
-  const { text, photo } = await body(req);
+/* ---- the agent: one turn at a time for each person ---- */
+async function chat(res, me, { text, photo }) {
   if ([text, photo].some((v) => v != null && typeof v !== 'string')) throw new InputError('That message couldn’t be read.');
   const message = (text ?? '').trim();
   if (!message && !photo) throw new InputError('Write something first.');
   if (message.length > 4000) throw new InputError('That message is too long. Keep it under 4,000 characters.');
-  if (photo && !store().photo(photo)) throw new InputError('That photo is gone. Attach it again.');
-  if (turn) { const e = new InputError('The agent is still answering. Wait a moment, or press Stop.'); e.status = 409; throw e; }
+  if (photo && !me.store.photo(photo)) throw new InputError('That photo is gone. Attach it again.');
+  if (me.turn) { const e = new InputError('The agent is still answering. Wait a moment, or press Stop.'); e.status = 409; throw e; }
   const abort = new AbortController();
-  turn = abort;
+  me.turn = abort;
   res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
   const send = (e) => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(e)}\n`); };
   try {
-    const done = await runTurn({ store: store(), text: message, photo: photo || null, onEvent: send, signal: abort.signal, model: model() });
+    const done = await runTurn({ store: me.store, text: message, photo: photo || null, onEvent: send, signal: abort.signal, model: me.model });
     send({ type: 'done', message: done });
   } catch (e) {
     console.error(e);
     send({ type: 'error', error: 'Something went wrong. Try again.' });
-  } finally { turn = null; res.end(); announce(); }
+  } finally { me.turn = null; res.end(); me.announce(); }
 }
 
 /* ---- routes ---- */
 const id = (m) => Number(m[1]);
+/** Each gets the person first: `me` is the only way to a log. */
 const routes = [
-  ['GET', /^\/api\/state$/, () => ({ mode, ...store().state(), agent: { available: Boolean(findClaude()), busy: Boolean(turn), model: model(), models: MODELS }, dataFolder: store().dir })],
-  ['POST', /^\/api\/mode$/, (m, b) => {
+  ['GET', /^\/api\/state$/, (me) => ({ account: { id: me.id, email: me.email, name: me.name }, mode: me.mode, ...me.store.state(), agent: { available: Boolean(findClaude()), busy: Boolean(me.turn), model: me.model, models: MODELS }, dataFolder: me.store.dir })],
+  ['POST', /^\/api\/mode$/, (me, m, b) => {
     if (!['mine', 'example'].includes(b.mode)) throw new InputError('Unknown mode.');
-    if (turn) throw new InputError('Wait for the agent to finish first.');
-    if (b.mode === 'example') openExample();
-    mode = b.mode; version = null; announce();
-    return { mode };
+    if (me.turn) throw new InputError('Wait for the agent to finish first.');
+    me.show(b.mode);
+    me.announce();
+    return { mode: me.mode };
   }],
-  ['PUT', /^\/api\/profile$/, (m, b) => store().saveProfile(b)],
-  ['PUT', /^\/api\/model$/, (m, b) => { if (!MODELS.includes(b.model)) throw new InputError('Unknown model.'); open('mine').setSetting('model', b.model); return { model: b.model }; }],
-  ['POST', /^\/api\/goal\/preview$/, (m, b) => {
+  ['PUT', /^\/api\/profile$/, (me, m, b) => me.store.saveProfile(b)],
+  ['PUT', /^\/api\/model$/, (me, m, b) => { if (!MODELS.includes(b.model)) throw new InputError('Unknown model.'); me.open('mine').setSetting('model', b.model); return { model: b.model }; }],
+  ['POST', /^\/api\/goal\/preview$/, (me, m, b) => {
     // Uses details still being typed, without saving them.
-    const s = store();
+    const s = me.store;
     const { goal } = s.draftGoal(b.goal ?? {});
     return { goal, suggested: suggestTargets({ profile: s.checkProfile(b.profile ?? {}), goal, weightKg: goal.start_kg, today: s.today }) };
   }],
-  ['POST', /^\/api\/goal$/, (m, b) => store().setGoal(b)],
-  ['PATCH', /^\/api\/goal$/, (m, b) => store().editGoal(b)],
-  ['GET', /^\/api\/day$/, (m, b, q) => store().day(q.get('date'))],
-  ['GET', /^\/api\/progress$/, () => store().progress()],
-  ['POST', /^\/api\/weights$/, (m, b) => store().logWeight(b)],
-  ['DELETE', /^\/api\/weights\/(\d+)$/, (m) => store().removeWeight(id(m))],
-  ['POST', /^\/api\/measurements$/, (m, b) => store().logMeasurements(b)],
-  ['DELETE', /^\/api\/measurements\/(\d+)$/, (m) => store().removeMeasurements(id(m))],
-  ['GET', /^\/api\/foods$/, () => store().recentFoods()],
-  ['POST', /^\/api\/meals$/, (m, b) => store().logMeal(b)],
-  ['PATCH', /^\/api\/meals\/(\d+)$/, (m, b) => store().editMeal(id(m), b)],
-  ['DELETE', /^\/api\/meals\/(\d+)$/, (m) => store().removeMeal(id(m))],
-  ['POST', /^\/api\/water$/, (m, b) => store().addWater(b)],
-  ['GET', /^\/api\/workouts$/, () => ({ workouts: store().workouts().reverse(), exercises: store().exerciseNames(), lifts: store().lifts() })],
-  ['POST', /^\/api\/workouts$/, (m, b) => store().logWorkout(b)],
-  ['PATCH', /^\/api\/workouts\/(\d+)$/, (m, b) => store().editWorkout(id(m), b)],
-  ['DELETE', /^\/api\/workouts\/(\d+)$/, (m) => store().removeWorkout(id(m))],
-  ['GET', /^\/api\/photos$/, () => store().photos()],
-  ['PATCH', /^\/api\/photos\/([0-9a-f-]{36})$/, (m, b) => store().editPhoto(m[1], b)],
-  ['DELETE', /^\/api\/photos\/([0-9a-f-]{36})$/, (m) => store().removePhoto(m[1])],
-  ['GET', /^\/api\/facts$/, () => store().facts()],
-  ['POST', /^\/api\/facts$/, (m, b) => store().addFact(b)],
-  ['PATCH', /^\/api\/facts\/(\d+)$/, (m, b) => store().editFact(id(m), b)],
-  ['DELETE', /^\/api\/facts\/(\d+)$/, (m) => store().removeFact(id(m))],
-  ['GET', /^\/api\/messages$/, () => store().messages()],
-  ['DELETE', /^\/api\/messages$/, () => { store().clearMessages(); return { ok: true }; }],
-  ['POST', /^\/api\/chat\/stop$/, () => { turn?.abort(); return { ok: true }; }],
-  ['POST', /^\/api\/undo\/(\d+)$/, (m) => store().undo(id(m))],
+  ['POST', /^\/api\/goal$/, (me, m, b) => me.store.setGoal(b)],
+  ['PATCH', /^\/api\/goal$/, (me, m, b) => me.store.editGoal(b)],
+  ['GET', /^\/api\/day$/, (me, m, b, q) => me.store.day(q.get('date'))],
+  ['GET', /^\/api\/progress$/, (me) => me.store.progress()],
+  ['POST', /^\/api\/weights$/, (me, m, b) => me.store.logWeight(b)],
+  ['DELETE', /^\/api\/weights\/(\d+)$/, (me, m) => me.store.removeWeight(id(m))],
+  ['POST', /^\/api\/measurements$/, (me, m, b) => me.store.logMeasurements(b)],
+  ['DELETE', /^\/api\/measurements\/(\d+)$/, (me, m) => me.store.removeMeasurements(id(m))],
+  ['GET', /^\/api\/foods$/, (me) => me.store.recentFoods()],
+  ['POST', /^\/api\/meals$/, (me, m, b) => me.store.logMeal(b)],
+  ['PATCH', /^\/api\/meals\/(\d+)$/, (me, m, b) => me.store.editMeal(id(m), b)],
+  ['DELETE', /^\/api\/meals\/(\d+)$/, (me, m) => me.store.removeMeal(id(m))],
+  ['POST', /^\/api\/water$/, (me, m, b) => me.store.addWater(b)],
+  ['GET', /^\/api\/workouts$/, (me) => ({ workouts: me.store.workouts().reverse(), exercises: me.store.exerciseNames(), lifts: me.store.lifts() })],
+  ['POST', /^\/api\/workouts$/, (me, m, b) => me.store.logWorkout(b)],
+  ['PATCH', /^\/api\/workouts\/(\d+)$/, (me, m, b) => me.store.editWorkout(id(m), b)],
+  ['DELETE', /^\/api\/workouts\/(\d+)$/, (me, m) => me.store.removeWorkout(id(m))],
+  ['GET', /^\/api\/photos$/, (me) => me.store.photos()],
+  ['PATCH', /^\/api\/photos\/([0-9a-f-]{36})$/, (me, m, b) => me.store.editPhoto(m[1], b)],
+  ['DELETE', /^\/api\/photos\/([0-9a-f-]{36})$/, (me, m) => me.store.removePhoto(m[1])],
+  ['GET', /^\/api\/facts$/, (me) => me.store.facts()],
+  ['POST', /^\/api\/facts$/, (me, m, b) => me.store.addFact(b)],
+  ['PATCH', /^\/api\/facts\/(\d+)$/, (me, m, b) => me.store.editFact(id(m), b)],
+  ['DELETE', /^\/api\/facts\/(\d+)$/, (me, m) => me.store.removeFact(id(m))],
+  ['GET', /^\/api\/messages$/, (me) => me.store.messages()],
+  ['DELETE', /^\/api\/messages$/, (me) => { me.store.clearMessages(); return { ok: true }; }],
+  ['POST', /^\/api\/chat\/stop$/, (me) => { me.turn?.abort(); return { ok: true }; }],
+  ['POST', /^\/api\/undo\/(\d+)$/, (me, m) => me.store.undo(id(m))],
 ];
+
+const redirect = (res, to) => { res.writeHead(302, { ...HEADERS, Location: to, 'Cache-Control': 'no-store' }); res.end(); };
+/** Logs somebody in on this browser, in place of whoever was. */
+function welcome(res, account, before) {
+  if (before) { accounts.logOut(before.key); person(before).hangUp((key) => key === before.key); }
+  cookie(res, accounts.open(account.id));
+  return json(res, 200, { ok: true });
+}
 
 async function handle(req, res) {
   if (!allowed(req)) return json(res, 403, { error: 'Open Fytmi from this Mac at http://localhost:' + PORT });
@@ -185,20 +180,73 @@ async function handle(req, res) {
   let path;
   try { url = new URL(req.url, `http://localhost:${PORT}`); path = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: 'That address couldn’t be read.' }); }
 
+  const looking = req.method === 'GET' || req.method === 'HEAD';
+
+  // What anyone may have: the login screens and the files the screens are made of. None of it is about anybody.
+  const file = normalize(join(PUBLIC, path));
+  if (looking && !path.startsWith('/photos/') && file.startsWith(PUBLIC + sep) && extname(file)) return sendFile(req, res, file, 'no-cache');
+  if (path === '/api/welcome' && req.method === 'GET') return json(res, 200, { app: 'fytmi', accounts: accounts.count() > 0, waiting: accounts.waiting() });
+
+  const token = tokenOf(req);
+  const who = accounts.who(token);
+  if (who?.renew) cookie(res, token);
+  if (path === '/api/signup' && req.method === 'POST') {
+    const b = await body(req);
+    const name = typeof b.name === 'string' ? b.name.trim() : '';
+    if (!name || name.length > 60) throw Object.assign(new InputError(name ? 'Keep your name under 60 characters.' : 'Add your name.'), { field: 'name' });
+    const account = await accounts.signUp({ email: b.email, password: b.password, keep: b.keep === true });
+    const mine = person(account).open('mine');
+    mine.setSetting('profile', { ...mine.profile(), name });
+    return welcome(res, account, who);
+  }
+  if (path === '/api/login' && req.method === 'POST') return welcome(res, await accounts.logIn(await body(req)), who);
+  if (path === '/api/logout' && req.method === 'POST') {
+    if (who) { accounts.logOut(who.key); person(who).hangUp((key) => key === who.key); }
+    cookie(res, '');
+    res.setHeader('Clear-Site-Data', '"cache"');
+    return json(res, 200, { ok: true });
+  }
+  if (looking && ['/login', '/signup'].includes(path)) return who ? redirect(res, '/') : sendFile(req, res, join(PUBLIC, 'login.html'), 'no-store');
+
+  if (!who) {
+    if (looking && !/^\/(api|photos)\//.test(path)) return redirect(res, `${accounts.count() ? '/login' : '/signup'}${path === '/' && !url.search ? '' : `?next=${encodeURIComponent(path + url.search)}`}`);
+    req.resume();
+    return json(res, 401, { error: 'Log in to open your log.', ended: Boolean(token) }); // logging out takes the cookie away, so one that is still here ended some other way
+  }
+  const me = person(who);
+  me.email = who.email;
+  // A page left open by someone who has logged out since must not read or change the log of whoever came next.
+  const page = req.headers['x-repbook-account'];
+  if (page && page !== me.id) {
+    req.resume();
+    return json(res, 409, { error: 'Someone else is logged in now. Reload the page.', reload: true });
+  }
+
   if (path === '/api/events' && req.method === 'GET') {
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
     res.write(': hello\n\n');
-    listeners.add(res);
-    req.on('close', () => listeners.delete(res));
+    me.listeners.set(res, who.key);
+    req.on('close', () => me.listeners.delete(res));
     return undefined;
   }
   // Both logs number their entries from 1, so a page still showing one must not change the other.
   const showing = req.headers['x-repbook-log'];
-  if (showing && showing !== mode && req.method !== 'GET' && path !== '/api/mode') {
+  if (showing && showing !== me.mode && req.method !== 'GET' && path !== '/api/mode') {
     req.resume();
-    return json(res, 409, { error: `Fytmi now has ${mode === 'mine' ? 'your own log' : 'the example data'} open, so this wasn’t saved. Reload the page.` });
+    return json(res, 409, { error: `Fytmi now has ${me.mode === 'mine' ? 'your own log' : 'the example data'} open, so this wasn’t saved. Reload the page.` });
   }
-  if (path === '/api/chat' && req.method === 'POST') return chat(req, res);
+  /** What was sent. Reading it can take a while, and a login that ended meanwhile gets nothing any more. */
+  const sent = async (reading) => {
+    const b = await reading;
+    if (accounts.who(token)?.id !== me.id) throw Object.assign(new InputError('Log in to open your log.'), { status: 401 });
+    return b;
+  };
+  if (path === '/api/chat' && req.method === 'POST') return chat(res, me, await sent(body(req)));
+  if (path === '/api/password' && req.method === 'POST') {
+    await accounts.changePassword(who, await sent(body(req)));
+    me.hangUp((key) => key !== who.key);
+    return json(res, 200, { ok: true });
+  }
   if (path === '/api/convert' && req.method === 'POST') {
     const { image, taken } = await convert(await read(req, 60e6));
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'image/jpeg', 'X-Taken': taken, 'Cache-Control': 'no-store' });
@@ -206,44 +254,42 @@ async function handle(req, res) {
   }
   if (path === '/api/photos' && req.method === 'POST') {
     // Body: the full JPEG, then the small one. The first one's size comes in the query.
-    const raw = await read(req, 30e6);
+    const raw = await sent(read(req, 30e6));
     const cut = Number(url.searchParams.get('full'));
     const full = raw.subarray(0, cut);
     const small = raw.subarray(cut);
     if (!isJpeg(full) || !isJpeg(small)) throw new InputError('That file isn’t a photo this app can open.');
     const f = Object.fromEntries(url.searchParams);
-    const saved = store().addPhoto({ kind: f.kind || undefined, date: f.date, pose: f.pose, w: f.w, h: f.h }, (a, b) => { writeFileSync(a, full, { mode: 0o600 }); writeFileSync(b, small, { mode: 0o600 }); });
-    announce();
+    const saved = me.store.addPhoto({ kind: f.kind || undefined, date: f.date, pose: f.pose, w: f.w, h: f.h }, (a, b) => { writeFileSync(a, full, { mode: 0o600 }); writeFileSync(b, small, { mode: 0o600 }); });
+    me.announce();
     return json(res, 200, saved);
   }
   const photo = /^\/photos\/([0-9a-f-]{36})(-small)?\.jpg$/.exec(path);
-  if (photo) return sendFile(req, res, store().photoPath(photo[1], Boolean(photo[2])), 'private, no-cache');
+  if (photo) return sendFile(req, res, me.store.photoPath(photo[1], Boolean(photo[2])), 'private, no-cache');
   if (path === '/api/export' && req.method === 'GET') {
-    res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="fytmi-${store().today}.json"`, 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify(store().exportAll(), null, 2));
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="fytmi-${me.store.today}.json"`, 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(me.store.exportAll(), null, 2));
   }
 
   for (const [method, re, fn] of routes) {
     const m = re.exec(path);
     if (!m || method !== req.method) continue;
-    const out = fn(m, method === 'GET' ? {} : await body(req), url.searchParams);
+    const out = fn(me, m, method === 'GET' ? {} : await sent(body(req)), url.searchParams);
     json(res, 200, out);
-    if (method !== 'GET' && path !== '/api/goal/preview') announce(); // a preview saves nothing
+    if (method !== 'GET' && path !== '/api/goal/preview') me.announce(); // a preview saves nothing
     return undefined;
   }
   if (path.startsWith('/api/')) return json(res, 404, { error: 'Not found.' });
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed.' });
 
-  const file = normalize(join(PUBLIC, path));
-  if (file.startsWith(PUBLIC + sep) && extname(file)) return sendFile(req, res, file, 'no-cache');
-  return sendFile(req, res, join(PUBLIC, 'index.html'), 'no-cache');
+  return sendFile(req, res, join(PUBLIC, 'index.html'), 'no-store'); // or Back would still show it after logging out
 }
 
 const server = createServer((req, res) => {
   handle(req, res).catch((e) => {
     if (!(e instanceof InputError)) console.error(e);
     if (res.headersSent) return res.end();
-    return json(res, e.status ?? (e instanceof InputError ? 400 : 500), { error: e instanceof InputError ? e.message : 'Something went wrong. Try again.' });
+    return json(res, e.status ?? (e instanceof InputError ? 400 : 500), { error: e instanceof InputError ? e.message : 'Something went wrong. Try again.', ...(e.field && { field: e.field }) });
   });
 });
 server.on('error', (e) => {
@@ -252,7 +298,6 @@ server.on('error', (e) => {
   process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
-  store();
-  console.log(`Fytmi is running at http://localhost:${PORT}\nYour data: ${join(DATA_ROOT, 'mine')}\nPress Ctrl-C to stop.`);
+  console.log(`Fytmi is running at http://localhost:${PORT}\nThe data: ${DATA_ROOT}\nPress Ctrl-C to stop.`);
 });
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { turn?.abort(); for (const st of Object.values(stores)) st.close(); process.exit(0); });
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { for (const p of people.values()) { p.turn?.abort(); p.rest(); } accounts.close(); process.exit(0); });

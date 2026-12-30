@@ -1,4 +1,4 @@
-import { h, api, field, choices, formDialog, confirmDialog, iconButton, weight, weightNumber, dateShort, dateFull, daysBetween } from '../lib/ui.js';
+import { h, api, field, choices, formDialog, confirmDialog, icon, iconButton, labelled, weight, weightNumber, dateShort, dateFull, daysBetween } from '../lib/ui.js';
 import { preparePhoto, savePhoto } from '../lib/photo.js';
 import { EASE, moment, play, still, whenSeen, after } from '../lib/motion.js';
 
@@ -35,33 +35,26 @@ function pointing(el, tell, gone) {
   });
   el.addEventListener('pointerleave', () => { cancelAnimationFrame(frame); frame = 0; gone?.(); });
 }
-/** Tells the card under the pointer where it is being pointed at: --lean-x and --lean-y, from -1 to 1. The styles do the leaning. */
-export const lean = (root, card) => pointing(root, (e) => {
-  const el = e.target.closest?.(card);
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty('--lean-x', (2 * (e.clientX - r.x) / r.width - 1).toFixed(3));
-  el.style.setProperty('--lean-y', (2 * (e.clientY - r.y) / r.height - 1).toFixed(3));
-});
-
 export default {
   title: 'Photos',
   load: () => api('GET', '/api/photos'),
   render(photos, ctx) {
-    const add = () => h('button', { type: 'button', class: 'btn main-action', onclick: () => addDialog(ctx.state.today) }, 'Add photos');
-    const title = h('div', { class: 'stack-s' }, h('h1', {}, 'Photos'), h('p', { class: 'muted prose' }, 'Your photos stay on this Mac unless you ask the agent to look at one.'));
+    const add = () => h('button', { type: 'button', class: 'btn main-action', onclick: () => addDialog(ctx.state.today) }, labelled('plus', 'Add photos'));
+    // On a phone Photos is a step past Body, so there it has a way back.
+    const title = [h('a', { class: 'icon-btn photos-back', href: '/body', 'aria-label': 'Back to Body' }, icon('left')), h('h1', {}, 'Photos')];
+    const note = h('p', { class: 'muted small photos-note' }, 'Your photos stay on this Mac unless you ask the agent to look at one.');
     if (!photos.length) {
-      return h('div', { class: 'view photos' }, title,
+      return h('div', { class: 'view photos' }, h('div', { class: 'page-head' }, title),
         h('section', { class: 'card photos-empty', 'aria-label': 'Your first photo' },
           h('div', { class: 'stack' }, h('h2', {}, 'No photos yet'),
             h('p', { class: 'prose' }, 'Add a photo now and another in a few weeks, in the same pose. This page puts the two next to each other, with your weight around each day.'),
             h('div', {}, add())),
-          h('div', { class: 'photos-pair', 'aria-hidden': 'true' }, vacant('Now'), vacant('In a few weeks'))));
+          h('div', { class: 'photos-pair', 'aria-hidden': 'true' }, vacant('Now'), vacant('In a few weeks'))), note);
     }
     return h('div', { class: 'view photos' },
       h('div', { class: 'page-head' }, title, add()),
       compare(photos, ctx),
-      timeline(photos, ctx));
+      timeline(photos, ctx), note);
   },
 };
 
@@ -105,7 +98,7 @@ function compare(photos, ctx) {
   };
   const posePicker = poses.length > 1 && field('Pose', { name: 'pose', options: poses, value: pose, onchange: (e) => set('pose', { pose: e.target.value, first: null, second: null }) });
   posePicker && posePicker.classList.add('photos-pose');
-  const heading = h('h2', { class: 'tag is-body' }, 'Compare');
+  const heading = h('h2', { class: 'tag is-body', style: { '--icon': 'var(--i-photo)' } }, 'Compare');
 
   if (list.length === 1) {
     const what = pose === 'other' ? 'photo' : `${poseName.toLowerCase()} photo`;
@@ -214,14 +207,13 @@ function timeline(photos, ctx) {
     const month = dateFull(p.date).replace(/^\d+ /, '');
     months.set(month, [...(months.get(month) ?? []), p]);
   }
-  const all = h('section', { class: 'photos-all', 'aria-labelledby': 'photos-all' }, h('h2', { id: 'photos-all' }, 'All photos'),
-    [...months].map(([month, list]) => h('div', { class: 'stack' }, h('h3', {}, month),
+  const all = h('section', { class: 'photos-all', 'aria-labelledby': 'photos-all' }, h('h2', { id: 'photos-all', class: 'sr' }, 'All photos'),
+    [...months].map(([month, list]) => h('div', { class: 'stack-s' }, h('h3', { class: 'over' }, month),
       h('ul', { class: 'photos-grid' }, list.map((p) => h('li', { 'data-id': p.id },
         h('button', { type: 'button', class: 'photos-thumb', onclick: () => photoDialog(p, ctx.state.today) },
           h('span', { class: 'photos-frame' }, smallPicture(p)),
           h('span', { class: 'photos-date', 'aria-hidden': 'true' }, dateShort(p.date)),
           h('span', { class: 'muted num' }, p.kg == null ? 'No weigh-in' : weight(p.kg)))))))));
-  lean(all, '.photos-thumb');
   return all;
 }
 
@@ -326,7 +318,7 @@ function photoDialog(p, today) {
     h('div', { class: 'photos-large' }, h('img', { src: large(p), alt: called(p), width: p.w, height: p.h })),
     h('div', { class: 'stack' },
       p.kg != null && h('p', {}, `Your weight around this day was ${weight(p.kg)}.`),
-      field('Date', { name: 'date', type: 'date', value: p.date, max: today }),
+      h('div', { class: 'fields rows' }, field('Date', { name: 'date', type: 'date', value: p.date, max: today })),
       choices('Pose', 'pose', POSES, p.pose),
       field('Note', { name: 'note', multiline: true, value: p.note, maxlength: 300 }))), {
     wide: true,
@@ -365,7 +357,7 @@ function addDialog(today) {
   let closed = false;
 
   const input = h('input', { type: 'file', multiple: true, accept: 'image/*,.heic,.heif', hidden: true, 'aria-label': 'Photos', onchange: () => { const files = [...input.files]; input.value = ''; take(files); } });
-  const choose = h('button', { type: 'button', class: 'btn', onclick: () => input.click() }, 'Choose photos');
+  const choose = h('button', { type: 'button', class: 'btn', style: { background: '#fff' }, onclick: () => input.click() }, 'Choose photos');
   const zone = h('div', { class: 'photos-drop' }, h('span', { class: 'photos-sheets', 'aria-hidden': 'true' }, h('i'), h('i')), h('p', {}, 'Drop photos here, or choose them. You can add several at once.'), choose, input);
   const status = h('p', { role: 'status' });
   const bar = h('div', { class: 'meter is-me photos-bar-moves', hidden: true }, h('i'));
@@ -396,9 +388,9 @@ function addDialog(today) {
   function update() {
     const waiting = by('waiting').length;
     const ready = by('ready').length;
-    const button = d.querySelector('.actions .main-action');
+    const button = d.querySelector('.dialog-head .main-action');
     button.disabled = waiting > 0 || saving;
-    button.textContent = ready > 1 ? `Add ${ready} photos` : ready ? 'Add photo' : 'Add photos';
+    button.textContent = ready > 1 ? `Add ${ready} photos` : 'Add';
     if (!waiting) batch = 0;
     if (ready) d.querySelector('.error[role=alert]').hidden = true;
     if (saving) return;
@@ -456,7 +448,7 @@ function addDialog(today) {
   }
 
   const d = formDialog('Add photos', h('div', { class: 'stack' }, zone, status, bar, list), {
-    action: 'Add photos',
+    action: 'Add',
     submit: async (v) => {
       const ready = by('ready');
       if (!ready.length) throw new Error('Choose a photo first.');
@@ -481,10 +473,8 @@ function addDialog(today) {
   });
   d.addEventListener('close', () => { closed = true; for (const i of items) if (i.p) URL.revokeObjectURL(i.p.url); });
   const files = (e) => e.dataTransfer?.types.includes('Files');
-  let frame = 0;
   /** The grid lights up around the files you are holding. */
-  const light = (e) => { frame ||= requestAnimationFrame(() => { frame = 0; const r = zone.getBoundingClientRect(); zone.style.setProperty('--file-x', `${e.clientX - r.x}px`); zone.style.setProperty('--file-y', `${e.clientY - r.y}px`); }); };
-  d.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; zone.classList.add('photos-over-zone'); light(e); });
+  d.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; zone.classList.add('photos-over-zone'); });
   d.addEventListener('dragleave', (e) => { if (!d.contains(e.relatedTarget)) zone.classList.remove('photos-over-zone'); });
   d.addEventListener('drop', (e) => { if (!files(e)) return; e.preventDefault(); zone.classList.remove('photos-over-zone'); take([...e.dataTransfer.files]); });
   choose.focus();

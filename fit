@@ -2,12 +2,44 @@
 // The same agent, in your terminal. It shares the log, the memory and the conversation with the web app.
 //   ./fit "ran 5 km in 28 minutes"     one message
 //   ./fit                              keep talking
+//   ./fit --as you@example.com ...     when more than one person has an account on this Mac
+//   ./fit --password you@example.com   choose a new password, when you forgot yours
 import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Store, DATA_ROOT } from './lib/store.mjs';
+import { Accounts } from './lib/accounts.mjs';
 import { runTurn } from './lib/agent.mjs';
 
-const store = new Store(join(DATA_ROOT, 'mine'));
+const args = process.argv.slice(2);
+const quit = (message) => { console.error(message); process.exit(1); };
+/** Before the first sign-up there are no accounts, only the log. */
+const accounts = existsSync(join(DATA_ROOT, 'accounts.db')) ? new Accounts(DATA_ROOT) : null;
+
+if (args[0] === '--password') {
+  const email = args[1] ?? quit('Say whose: ./fit --password you@example.com');
+  if (!accounts) quit('There are no accounts on this Mac yet.');
+  // What you type isn't shown.
+  const rl = createInterface({ input: process.stdin, output: new Writable({ write: (c, e, done) => done() }), terminal: Boolean(process.stdin.isTTY) });
+  process.stdout.write(`New password for ${email}: `);
+  const typed = await new Promise((ok) => { rl.once('line', ok); rl.once('close', () => ok('')); });
+  rl.close();
+  console.log('');
+  try { await accounts.setPassword(email, typed); } catch (e) { quit(e.message); }
+  console.log('Done. Log in with the new password. Everywhere you were logged in, you have been logged out.');
+  process.exit(0);
+}
+
+/** Whose log this is: the only one there is, or the one you name. */
+function folder() {
+  const list = accounts?.list() ?? [];
+  const as = args[0] === '--as' ? (args.splice(0, 2)[1] ?? '').trim().toLowerCase() : null;
+  if (as != null) return (list.find((a) => a.email === as) ?? quit(`There’s no account with the email ${as || '(none given)'} on this Mac.`)).folder;
+  if (list.length > 1) quit('More than one person has an account on this Mac. Say who you are: ./fit --as you@example.com "what you did"');
+  if (list.length && list[0].folder !== '.' && accounts.waiting()) quit(`There are two logs on this Mac: the one of ${list[0].email}, and an older one that nobody has signed up for.\nFor the first: ./fit --as ${list[0].email} "what you did"\nIf the older one is yours, sign up in the app and turn on “Use the log already on this Mac”.`);
+  return list[0]?.folder ?? '.';
+}
 const tty = process.stdout.isTTY;
 const dim = (s) => (tty ? `\x1b[2m${s}\x1b[0m` : s);
 let last = [];
@@ -37,10 +69,14 @@ async function say(text) {
   return !m.failed;
 }
 
-const words = process.argv.slice(2).join(' ').trim();
-if (words === '--help' || words === '-h') {
-  console.log('fit "what you did"   save something or ask a question\nfit                   start a conversation (type undo or quit any time)');
-} else if (words) {
+if (['--help', '-h'].includes(args[0])) {
+  console.log('fit "what you did"            save something or ask a question\nfit                            start a conversation (type undo or quit any time)\nfit --as you@example.com ...   when more than one person has an account on this Mac\nfit --password you@example.com choose a new password');
+  process.exit(0);
+}
+const store = new Store(join(DATA_ROOT, folder(), 'mine'));
+accounts?.close();
+const words = args.join(' ').trim();
+if (words) {
   process.exitCode = (await say(words)) ? 0 : 1;
 } else {
   console.log('Tell me anything: what you ate, how you trained, how you feel. Type undo to take back the last save, or quit to leave.\n');

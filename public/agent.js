@@ -1,5 +1,5 @@
 // The agent panel: write anything, watch it get saved, undo it if it's wrong.
-import { h, api, headers, logName, icon, iconButton, undo, toast, confirmDialog } from './lib/ui.js';
+import { h, api, headers, stillYours, logName, icon, iconButton, undo, toast, confirmDialog } from './lib/ui.js';
 import { preparePhoto, savePhoto } from './lib/photo.js';
 import { play, after, still, EASE, fly, chalk, hold, thud } from './lib/motion.js';
 import { lifter } from './lib/lifter.js';
@@ -114,7 +114,7 @@ const homeOf = ({ colour, label }) => {
 /** The coloured mark of a heading or a receipt, or the free end of a menu item, as something fly() can aim at. */
 function spot(el) {
   const r = el.getBoundingClientRect();
-  const x = el.matches('.receipt') ? r.x + 16 : el.matches('.tag') ? r.x + 5 : r.right - 18;
+  const x = el.matches('.receipt') ? r.x + 23 : el.matches('.tag') ? r.x + 9 : r.right - 18;
   return { x, y: r.y + r.height / 2, getBoundingClientRect: () => new DOMRect(x, r.y, 0, r.height) };
 }
 
@@ -133,18 +133,15 @@ export function createAgent({ changed }) {
   const attached = h('div', { class: 'attached', hidden: true });
   const file = h('input', { type: 'file', accept: 'image/*,.heic,.heif', hidden: true });
   const attach = iconButton('photo', 'Attach a photo', () => file.click());
-  const word = h('span', {}, 'Send');
-  const send = h('button', { class: 'btn send' }, word);
+  const send = h('button', { class: 'send', 'aria-label': 'Send', title: 'Send' }, icon('up'));
   const ghost = h('div', { class: 'agent-ghost', 'aria-hidden': 'true' });
-  const light = h('svg', { class: 'agent-light', 'aria-hidden': 'true' }, [24, 19, 14.5, 10.5, 7, 3.5].map((long) => h('rect', { pathLength: 100, style: { '--long': `${long}px` } })));
-  const form = h('form', { class: 'agent-form' }, attached, h('div', { class: 'agent-box' }, input, ghost), h('div', { class: 'row' }, attach, file, send), light);
+  const form = h('form', { class: 'agent-form' }, attach, file, h('div', { class: 'agent-field' }, h('i', { class: 'agent-glow', 'aria-hidden': 'true' }), attached, h('div', { class: 'agent-box' }, input, ghost), send));
   const clear = iconButton('trash', 'Clear conversation', () => confirmDialog('Clear this conversation?', 'The messages and any photos you attached here are deleted for good. Your log and what the agent remembers about you stay.', 'Clear conversation', async () => { await api('DELETE', '/api/messages'); await load(); }));
-  const glow = h('i', { class: 'dots-glow' });
-  const dots = h('div', { class: 'agent-dots', 'aria-hidden': 'true' }, glow, h('i', { class: 'dots-wave' }));
   const air = h('div', { class: 'agent-air', 'aria-hidden': 'true' }); // for what is on its way from the box to the conversation
-  const panel = h('aside', { class: 'agent', id: 'agent', 'aria-label': 'Agent' }, dots,
-    h('div', { class: 'agent-head' }, h('h2', {}, 'Agent'), h('div', { class: 'row', style: { gap: 0 } }, clear, h('button', { type: 'button', class: 'icon-btn close', 'aria-label': 'Close agent', onclick: () => close() }, icon('close')))), log, form, air);
-  const opener = h('button', { type: 'button', class: 'agent-open', 'aria-controls': 'agent', 'aria-expanded': 'false', onclick: () => open() }, HELLO);
+  const panel = h('aside', { class: 'agent', id: 'agent', 'aria-label': 'Agent' },
+    h('div', { class: 'agent-head' }, h('button', { type: 'button', class: 'icon-btn close', 'aria-label': 'Close agent', onclick: () => close() }, icon('close')),
+      h('div', { class: 'agent-name' }, h('img', { src: '/fytmi-icon.svg', alt: '' }), h('h2', {}, 'Agent')), clear), log, form, air);
+  const opener = h('button', { type: 'button', class: 'agent-open', 'aria-controls': 'agent', 'aria-expanded': 'false', onclick: () => open() }, icon('chat'), HELLO);
 
   // On a phone the panel covers the page, so the page behind it is out of reach until it closes.
   const small = matchMedia('(max-width: 760px)');
@@ -172,7 +169,7 @@ export function createAgent({ changed }) {
   function grow(opening) {
     if (!narrow.matches || still()) return;
     const [p, b] = [panel.getBoundingClientRect(), opener.getBoundingClientRect()];
-    const button = `inset(${b.top - p.top}px ${p.right - b.right}px ${p.bottom - b.bottom}px ${b.left - p.left}px round 12px)`;
+    const button = `inset(${b.top - p.top}px ${p.right - b.right}px ${p.bottom - b.bottom}px ${b.left - p.left}px round 25px)`;
     const whole = 'inset(0px 0px 0px 0px round 0px)';
     const from = shape?.playState === 'running' ? getComputedStyle(panel).clipPath : opening ? button : whole; // turned round halfway
     shape?.cancel();
@@ -181,7 +178,7 @@ export function createAgent({ changed }) {
     for (const el of [panel.querySelector('.agent-head'), log, form]) play(el, opening ? [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 0, offset: 0.2 }, { opacity: 1, transform: 'none' }] : [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { ms });
     play(opener, opening ? [{ zIndex: 31, opacity: 1 }, { zIndex: 31, opacity: 0 }] : [{ zIndex: 31, opacity: 0 }, { zIndex: 31, opacity: 0, offset: 0.5 }, { zIndex: 31, opacity: 1 }], { ms: opening ? 140 : ms });
     // The cut also takes off the panel's shadow, so that comes after.
-    shape.finished.then(() => (opening ? play(panel, [{ boxShadow: '-20px 0 60px transparent' }, {}], { ms: 200 }) : thud(opener, 3)), () => {});
+    shape.finished.then(() => (opening ? play(panel, [{ boxShadow: 'none' }, {}], { ms: 200 }) : thud(opener, 3)), () => {});
   }
 
   /* ---- the conversation: what is new pushes up what was there ---- */
@@ -220,7 +217,7 @@ export function createAgent({ changed }) {
     if (strike) {
       el.classList.add('striking');
       play(el, [{ minHeight: `${old.offsetHeight}px` }, { minHeight: 0 }], { ms: 460 }); // without its button it can be less tall
-      const a = play(label.firstChild, [{ backgroundSize: '0% 1px', color: 'var(--on-iron)' }, { backgroundSize: '100% 1px', color: 'var(--on-iron-2)' }], { ms: 460, ease: 'cubic-bezier(.5, 0, .3, 1)' });
+      const a = play(label.firstChild, [{ backgroundSize: '0% 1px', color: 'var(--ink)' }, { backgroundSize: '100% 1px', color: 'var(--ink-2)' }], { ms: 460, ease: 'cubic-bezier(.5, 0, .3, 1)' });
       after(a, () => { el.classList.remove('striking'); label.textContent = text; });
     }
     return el;
@@ -311,33 +308,15 @@ export function createAgent({ changed }) {
   const wishes = setInterval(nextWish, 3200);
   for (const type of ['focus', 'input']) input.addEventListener(type, rest);
 
-  /* ---- light in the dots under the pointer, where there is nothing to read ---- */
-  const mouse = matchMedia('(hover: hover) and (pointer: fine)');
-  let point = null;
-  panel.addEventListener('pointermove', (e) => {
-    if (!mouse.matches || still()) return;
-    if (!point) requestAnimationFrame(() => {
-      const r = panel.getBoundingClientRect();
-      glow.style.setProperty('--x', `${point.clientX - r.x}px`);
-      glow.style.setProperty('--y', `${point.clientY - r.y}px`);
-      glow.classList.toggle('on', !point.target.closest?.('.agent-lines, .agent-form, button'));
-      point = null;
-    });
-    point = e;
-  });
-  panel.addEventListener('pointerleave', () => glow.classList.remove('on'));
-
   function setBusy(on) {
     busy = on;
     panel.classList.toggle('busy', on);
     attach.disabled = on;
-    // The old word leaves at the top while the new one comes in from below.
-    word.dataset.was = word.textContent;
-    word.textContent = on ? 'Stop' : 'Send';
-    const turned = play(word, [{ transform: 'translateY(34px)' }, { transform: 'none' }], { ms: 380, ease: EASE.land });
-    const done = () => { delete word.dataset.was; };
-    after(turned, done);
-    if (on) play(send, [{ transform: 'none' }, { transform: 'scale(.9)', offset: 0.2, easing: EASE.hop }, { transform: 'none' }], { ms: 460, ease: 'ease-out' });
+    const name = on ? 'Stop' : 'Send';
+    send.setAttribute('aria-label', name);
+    send.title = name;
+    send.replaceChildren(icon(on ? 'stop' : 'up'));
+    play(send.firstChild, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 360, ease: EASE.hop });
   }
 
   /* ---- what you sent travels from the box to its place, and what was saved to the place it belongs ---- */
@@ -349,12 +328,12 @@ export function createAgent({ changed }) {
     const copy = said.cloneNode(true);
     Object.assign(copy.style, { left: `${to.x - on.x}px`, top: `${to.y - up - on.y}px`, width: `${to.width}px` });
     air.append(copy);
-    const plate = (edge, shade, c) => ({ boxShadow: `0 0 0 ${edge}px ${c}, 0 16px 34px rgb(0 0 0 / ${shade})`, backgroundColor: c });
+    const lift = (shade) => ({ filter: `drop-shadow(0 14px 18px rgb(10 50 140 / ${shade}))` });
     const flight = play(copy, [
-      { transform: `translate(${from.x - text.x}px, ${from.y - text.y + up}px)`, opacity: 0, ...plate(0, 0, 'rgb(39 46 51 / 0)') },
-      { opacity: 1, ...plate(8, 0.45, 'rgb(39 46 51 / 1)'), offset: 0.25 },
-      { ...plate(8, 0.2, 'rgb(39 46 51 / 1)'), offset: 0.7 },
-      { transform: 'none', opacity: 1, ...plate(8, 0, 'rgb(39 46 51 / 0)') }], { ms: 520, ease: EASE.land, fill: 'both' });
+      { transform: `translate(${from.x - text.x}px, ${from.y - text.y + up}px)`, opacity: 0, ...lift(0) },
+      { opacity: 1, ...lift(0.42), offset: 0.25 },
+      { ...lift(0.2), offset: 0.7 },
+      { transform: 'none', opacity: 1, ...lift(0) }], { ms: 520, ease: EASE.land, fill: 'both' });
     play(said, [{ opacity: 0 }, { opacity: 0 }], { ms: 520 });
     after(flight, () => copy.remove());
   }
@@ -514,7 +493,7 @@ export function createAgent({ changed }) {
     const giveBack = () => { if (input.value.trim()) return; input.value = text; fit(); if (sent && !photo) setPhoto(sent); };
     try {
       const res = await fetch('/api/chat', { method: 'POST', headers: { ...headers(), 'content-type': 'application/json' }, body: JSON.stringify({ text, photo: photoId }) });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) { const data = await res.json(); await stillYours(res, data); throw new Error(data.error); }
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = '';
       for (;;) {

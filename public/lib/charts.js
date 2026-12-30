@@ -2,6 +2,7 @@
 // A scene says what a chart shows, in days and values. Opening a screen, saving an entry and picking another time range are
 // all the same thing: the chart is drawn again and again with a scene that lies between the old one and the new one.
 import { h, dateShort, dateFull, daysBetween, addDays, weekdayShort, dateLong } from './ui.js';
+import { lens } from './glass.js';
 import { play, still, moment, whenSeen, chalk, EASE, SPRING } from './motion.js';
 
 const NS = (tag, attrs, ...kids) => h(tag, attrs, ...kids);
@@ -233,7 +234,7 @@ const see = (el, o) => (o > 0.995 ? el.removeAttribute('opacity') : set(el, { op
 /** The parts both kinds of chart have: the value axis, the names under it and the target line. */
 function frame({ W, pad, base, foot, above }) {
   const [grid, names, aim] = [NS('g'), NS('g'), NS('g', { 'pointer-events': 'none' })];
-  const ticksIn = keyed(grid, (x) => NS('g', {}, NS('line', { class: x.axis ? 'axis' : 'grid', x1: pad.l, x2: W - pad.r }), NS('text', { x: pad.l - 8, 'text-anchor': 'end' }, x.text)), (el, x) => {
+  const ticksIn = keyed(grid, (x) => NS('g', {}, NS('line', { class: x.axis ? 'axis' : 'grid', x1: pad.l, x2: W - pad.r }), NS('text', { x: W - pad.r + 8 }, x.text)), (el, x) => {
     set(el.firstChild, { y1: x.y, y2: x.y });
     set(el.lastChild, { y: x.y + 4 });
     see(el, x.o * clamp(1 + (x.y - pad.t) / 10) * clamp(1 + (base - x.y) / 10));
@@ -242,7 +243,7 @@ function frame({ W, pad, base, foot, above }) {
     set(el, { x: x.x, y: foot });
     see(el, x.o * clamp(1 + (x.x - pad.l) / 16) * clamp(1 + (W - pad.r - x.x) / 16));
   });
-  const refIn = keyed(aim, (x) => NS('g', {}, NS('line', { class: 'ref', x2: W - pad.r }), NS('text', { class: 'strong', x: W - pad.r, 'text-anchor': 'end' }, x.text)), (el, x) => {
+  const refIn = keyed(aim, (x) => NS('g', {}, NS('line', { class: 'ref', x2: W - pad.r }), NS('text', { class: 'strong', x: pad.l }, x.text)), (el, x) => {
     set(el.firstChild, { x1: mix(W - pad.r, pad.l, x.q), y1: x.y, y2: x.y });
     if (el.lastChild.textContent !== x.text) el.lastChild.textContent = x.text;
     const up = clamp(x.q * 2); // the name comes down on it
@@ -272,11 +273,11 @@ function space(height) {
 
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 /**
- * The dark box that says what you point at. It pops up, then glides from point to point on a spring, and leans the way it goes until it stops.
+ * The glass label that says what you point at. It pops up, then glides from point to point on a spring, and leans the way it goes until it stops.
  * follow(x) moves what goes along with it, follow(null) puts that away.
  */
 function tipBox(box, follow = () => {}) {
-  const tip = h('div', { class: 'tip', hidden: true });
+  const tip = lens(h('div', { class: 'tip', hidden: true }), { band: 12, bend: 22 });
   box.append(tip);
   const at = { x: 0, y: 0, side: 0, vx: 0, vy: 0, vside: 0 }; // `side` is how far it stands beside the point
   let to = at;
@@ -330,7 +331,7 @@ function tipBox(box, follow = () => {}) {
   };
 }
 
-const tableView = (head, rows) => h('details', { class: 'data' }, h('summary', {}, 'Show as a table'),
+const tableView = (head, rows) => h('details', { class: 'data' }, h('summary', {}, 'Show all data'),
   h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, head.map((t, i) => h('th', { scope: 'col', class: i && 'r' }, t)))),
     h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c, i) => (i ? h('td', { class: 'r' }, c) : h('th', { scope: 'row' }, c)))))))));
 
@@ -358,7 +359,9 @@ export function lineChart({ label, series, ref, format, today, height = 260, tab
   const dates = [...new Set(series.flatMap((s) => s.points.map((p) => p.date)))].sort();
   if (!dates.length) { box.style.minHeight = ''; return wrap; }
   const ys = series.flatMap((s) => s.points.map((p) => p.y)).concat(ref ? [ref.value] : []);
-  const tk = ticks(Math.min(...ys), Math.max(...ys), 4, 0.1); // the labels have one decimal
+  const [low, high] = [Math.min(...ys), Math.max(...ys)];
+  const flat = low === high ? 1 : 0; // room above and below a line that stays the same
+  const tk = ticks(low - flat, high + flat, 4, 0.1); // the labels have one decimal
   const span = Math.max(1, daysBetween(dates[0], dates.at(-1)));
   const years = dates[0].slice(0, 4) !== today.slice(0, 4); // then the dates have a year behind them and need more room
   const lookup = series.map((s) => new Map(s.points.map((p) => [p.date, p.y])));
@@ -377,7 +380,7 @@ export function lineChart({ label, series, ref, format, today, height = 260, tab
   const tip = tipBox(box, (x) => follow(x));
 
   responsive(box, (W) => {
-    const pad = { l: 46, r: 14, t: 14, b: 28 };
+    const pad = { l: 5, r: 46, t: 14, b: 28 };
     const inner = W - pad.l - pad.r;
     const XY = (s) => [(day) => pad.l + ((day - s.a) / (s.b - s.a)) * inner, (v) => pad.t + (1 - (v - s.lo) / (s.hi - s.lo || 1)) * (height - pad.t - pad.b)];
     const [X, Y] = XY(data);
@@ -458,7 +461,7 @@ export function barChart({ label, items, color, ref, format, measure, by = 'Week
   const draw = stage(`bars ${name}`, box, data, { nothing: noBars, way: barWay, eye });
   let svg = null;
   responsive(box, (W) => {
-    const pad = { l: 46, r: 6, t: 18, b: 26 };
+    const pad = { l: 0, r: 42, t: 18, b: 26 };
     const slot = (W - pad.l - pad.r) / items.length;
     const bw = Math.min(24, slot * 0.64);
     const base = height - pad.b;
@@ -472,7 +475,7 @@ export function barChart({ label, items, color, ref, format, measure, by = 'Week
     const bars = keyed(columns, () => NS('path', { class: 'bar', fill: color }), (el, b) => {
       const y = b.y(b.v);
       const cx = X(b.at);
-      const r = Math.min(4, base - y, bw / 2);
+      const r = Math.min(6, base - y, bw / 2);
       set(el, { d: `M${cx - bw / 2} ${base}V${y + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${base}z` });
     });
     /** The column you point at stands out and the others step back. */

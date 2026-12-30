@@ -1,17 +1,20 @@
 /* Styles only the photos screen uses. */
-.photos-frame { display: block; position: relative; aspect-ratio: 3 / 4; width: 100%; border-radius: 10px; overflow: hidden; background: #DDE3E6; }
+.photos-frame { display: block; position: relative; aspect-ratio: 3 / 4; width: 100%; border-radius: 18px; overflow: hidden; background: #E3E3E8; }
 .photos-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.photos-vacant { display: grid; place-items: center; padding: 12px; border: 1.5px dashed var(--field); background: transparent; color: var(--ink-2); text-align: center; text-wrap: balance; }
+.photos-vacant { display: grid; place-items: center; padding: 12px; background: var(--chalk) !important; color: var(--ink-2); text-align: center; text-wrap: balance; }
+
+
+.photos-back { display: none; }
+@media (max-width: 760px) { .photos-back { display: inline-grid; } .photos-back + h1 { margin-right: auto; } }
 
 /* ---- comparing ---- */
 .photos-compare { container-type: inline-size; }
 .photos-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .photos-pair .photos-frame { background: var(--chalk); }
-.photos-pair .photos-vacant { background: transparent; }
 .photos-pair .photos-frame img { object-fit: contain; }
 .photos-one { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .photos-caption { display: flex; flex-direction: column; gap: 2px; }
-.photos-weight { font: 600 28px/1.1 var(--display); }
+.photos-weight { font: 600 24px/1.15 var(--digits); }
 .photos-change .big { margin-right: 4px; }
 .photos-bar > h2 { margin-right: auto; }
 .photos-pose { flex-direction: row; align-items: center; gap: 10px; }
@@ -20,13 +23,13 @@
 .photos-wipe { grid-column: 1 / -1; width: min(460px, 100%); margin: 0 auto; display: flex; flex-direction: column; min-width: 0; }
 .photos-wipe label { color: var(--ink-2); font-size: 14px; text-align: center; }
 /* The slider is wider than the photo by half its handle on each side, so the handle sits exactly under the line. */
-.photos-wipe input { appearance: none; width: calc(100% + 28px); height: 44px; margin: 0 -14px; border-radius: 9px; background: linear-gradient(var(--field), var(--field)) center / calc(100% - 28px) 4px no-repeat; cursor: ew-resize; }
-.photos-wipe input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--ink); }
-.photos-wipe input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--ink); }
+.photos-wipe input { appearance: none; width: calc(100% + 28px); height: 44px; margin: 0 -14px; border-radius: 22px; background: linear-gradient(var(--field), var(--field)) center / calc(100% - 28px) 4px no-repeat; cursor: ew-resize; }
+.photos-wipe input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
+.photos-wipe input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
 .photos-both { touch-action: pan-y; cursor: ew-resize; user-select: none; }
-.photos-layer { position: absolute; inset: 0; background: var(--chalk); }
+.photos-layer { position: absolute; inset: 0; background: var(--page); }
 .photos-over { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
-.photos-line { position: absolute; top: 0; bottom: 0; left: var(--at); width: 4px; margin-left: -2px; background: #fff; border: solid var(--ink); border-width: 0 1px; }
+.photos-line { position: absolute; top: 0; bottom: 0; left: var(--at); width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 6px rgb(16 20 40 / .45); }
 @container (min-width: 580px) {
   .photos-overlay { grid-template-columns: minmax(120px, 1fr) minmax(0, 460px) minmax(120px, 1fr); }
   .photos-overlay .photos-wipe { grid-column: 2; grid-row: 1; width: 100%; }
@@ -34,27 +37,32 @@
 }
 
 /* ---- nothing here yet ---- */
-.photos-empty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 24px 32px; align-items: center; padding: 28px; }
+.photos-empty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 24px 32px; align-items: center; padding: 24px; }
 
 /* ---- all photos ---- */
-.photos-all { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }
+.photos-all { display: flex; flex-direction: column; gap: 22px; }
+.photos-all .stack-s { gap: 12px; }
+.photos-note { padding: 0 4px; }
 .photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 18px 14px; }
-.photos-thumb { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; text-align: left; }
+.photos-thumb { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; border-radius: 18px; background: none; text-align: left; }
 .photos-date { margin-top: 8px; font-weight: 600; }
-.photos-thumb:hover .photos-date { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- one photo, large ---- */
 .photos-open { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
-.photos-large { border-radius: 10px; overflow: hidden; background: var(--chalk); }
+.photos-large { border-radius: 20px; overflow: hidden; background: var(--chalk); }
 .photos-large img { width: 100%; height: auto; max-height: min(62dvh, 600px); object-fit: contain; }
 .photos-delete { margin-right: auto; }
 
 /* ---- adding ---- */
-.photos-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 18px; border: 1.5px dashed var(--field); border-radius: 12px; }
+.photos-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 16px 18px; border-radius: 22px; background: rgb(118 118 128 / .12); }
 .photos-drop p { flex: 1 1 220px; text-wrap: pretty; }
-.photos-over-zone { border-color: var(--ink); border-style: solid; background: var(--chalk); }
+.photos-over-zone { background: rgb(0 113 227 / .16); }
 .photos-list:empty { display: none; }
-.photos-item { display: grid; grid-template-columns: 104px minmax(0, 1fr) 44px; gap: 14px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+.photos-list { border-radius: 22px; background: #fff; }
+.photos-item { display: grid; grid-template-columns: 104px minmax(0, 1fr) 44px; gap: 14px; align-items: start; padding: 14px; border-top: 1px solid var(--line); }
+.photos-item:first-child { border-top: 0; }
+.photos-item input { background-color: var(--chalk) !important; }
+.photos-item .field > label, .photos-item legend { padding-left: 0 !important; }
 .photos-item.photos-failed { grid-template-columns: minmax(0, 1fr) 44px; }
 .photos-file { overflow-wrap: anywhere; padding-top: 10px; }
 

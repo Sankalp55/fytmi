@@ -1,5 +1,5 @@
 // Gets a photo ready in the browser: turns it upright, shrinks it, and drops hidden data such as location.
-import { h, headers } from './ui.js';
+import { h, headers, stillYours } from './ui.js';
 
 const send = (path, body) => fetch(path, { method: 'POST', headers: headers(), body }).catch(() => { throw new Error('Fytmi isn’t running. Start it again, then reload this page.'); });
 
@@ -26,7 +26,11 @@ export async function preparePhoto(file) {
   let bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
   if (!bitmap) {
     const res = await send('/api/convert', file);
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'That file isn’t a photo this app can open.');
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      await stillYours(res, data);
+      throw new Error(data.error || 'That file isn’t a photo this app can open.');
+    }
     taken = res.headers.get('X-Taken') || taken;
     source = await res.blob();
     bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
@@ -42,6 +46,7 @@ export async function savePhoto(p, info) {
   for (const [k, v] of Object.entries(info)) if (v) q.set(k, v);
   const res = await send(`/api/photos?${q}`, new Blob([p.full, p.small]));
   const data = await res.json();
+  await stillYours(res, data);
   if (!res.ok) throw new Error(data.error);
   return data;
 }

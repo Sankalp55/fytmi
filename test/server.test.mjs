@@ -16,6 +16,7 @@ const HOST = `localhost:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), 'repbook-server-'));
 let server;
 let errors = '';
+let jar = ''; // the cookie of the account these tests use. test/accounts.test.mjs has more than one
 
 before(async () => {
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(HERE, '..', 'server.mjs')], {
@@ -23,6 +24,9 @@ before(async () => {
   });
   server.stderr.setEncoding('utf8').on('data', (t) => { errors += t; });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', () => no(new Error(`The server didn’t start: ${errors}`))); });
+  const r = await send('POST', '/api/signup', { name: 'Kiran', email: 'kiran@example.test', password: 'marble kettle orbit' });
+  jar = r.headers['set-cookie'][0].split(';')[0];
+  await api('PUT', '/api/profile', { name: null });
 });
 after(async () => {
   if (server.exitCode === null) { server.kill('SIGKILL'); await new Promise((r) => { server.once('exit', r); }); }
@@ -32,7 +36,7 @@ after(async () => {
 /** A request with exactly these headers and this path: fetch would tidy both up. */
 function raw(method, path, { headers = {}, body } = {}) {
   return new Promise((ok, no) => {
-    const req = request({ host: '127.0.0.1', port: PORT, method, path, headers: { host: HOST, ...headers }, agent: false }, (res) => {
+    const req = request({ host: '127.0.0.1', port: PORT, method, path, headers: { host: HOST, ...(jar && { cookie: jar }), ...headers }, agent: false }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c)).on('error', no).on('end', () => {
         const buffer = Buffer.concat(chunks);
@@ -166,7 +170,7 @@ describe('bodies', () => {
     const socket = connect(PORT, '127.0.0.1');
     let trouble = null;
     socket.pause().setEncoding('utf8').on('error', (e) => { trouble = e; });
-    socket.write(`POST /api/photos?full=5 HTTP/1.1\r\nHost: ${HOST}\r\nx-repbook: 1\r\nContent-Length: ${big.length}\r\nConnection: close\r\n\r\n`);
+    socket.write(`POST /api/photos?full=5 HTTP/1.1\r\nHost: ${HOST}\r\nCookie: ${jar}\r\nx-repbook: 1\r\nContent-Length: ${big.length}\r\nConnection: close\r\n\r\n`);
     const sent = await Promise.race([new Promise((r) => { socket.write(big, () => r(true)); }), new Promise((r) => { setTimeout(r, 4000, false).unref(); })]);
     assert.equal(sent, true, `the upload got stuck, ${trouble}`);
     let answer = '';
@@ -307,7 +311,7 @@ describe('live updates', () => {
   function listen() {
     return new Promise((ok) => {
       const s = { count: 0, async next(ms) { const n = s.count; const t = Date.now(); while (s.count === n) { if (Date.now() - t > ms) throw new Error('no update'); await new Promise((r) => setTimeout(r, 10)); } }, close: () => req.destroy() };
-      const req = request({ host: '127.0.0.1', port: PORT, path: '/api/events', headers: { host: HOST }, agent: false }, (res) => {
+      const req = request({ host: '127.0.0.1', port: PORT, path: '/api/events', headers: { host: HOST, cookie: jar }, agent: false }, (res) => {
         assert.match(res.headers['content-type'], /text\/event-stream/);
         res.setEncoding('utf8').on('data', (t) => { s.count += t.split('data: changed\n\n').length - 1; }).on('error', () => {});
         ok(s);

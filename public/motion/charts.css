@@ -9,7 +9,7 @@
 /* The crosshair stands up from the axis. */
 .chart .cross { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); opacity: 0; transition: transform .1s ease-in, opacity .1s ease-in; }
 .chart .on .cross { transform: none; opacity: 1; transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
-.chart .ring { fill: var(--card); stroke-width: 2.5; transform: scale(0); transition: transform .1s ease-in; pointer-events: none; }
+.chart .ring { fill: var(--solid); stroke-width: 2.5; transform: scale(0); transition: transform .1s ease-in; pointer-events: none; }
 .chart .on .ring { transform: none; transition: transform .28s cubic-bezier(.3, 1.6, .5, 1); }
 
 /* The box stands on the point it is about, so that is where it leans and pops from. */

@@ -1,4 +1,4 @@
-import { h, api, toast, weight, weightNumber, length, number, dateShort, dateLong, weekdayShort, addDays, choices, iconButton } from '../lib/ui.js';
+import { h, api, weight, weightNumber, length, number, dateShort, dateLong, weekdayShort, addDays, cardHead, choices, labelled } from '../lib/ui.js';
 import { lineChart, sparkline } from '../lib/charts.js';
 import { weightDialog, measureDialog, MEASURES } from '../lib/forms.js';
 import { play, still, EASE } from '../lib/motion.js';
@@ -41,24 +41,17 @@ function rollsOut(details) {
   return details;
 }
 
-let removed = 0;
 async function removeWeight(w, ctx) {
-  // The next day moves up under the pointer, so the second half of a double-click would delete that one too.
-  if (Date.now() - removed < 500) return;
-  removed = Date.now();
-  try {
-    const id = w.id ?? (await api('GET', `/api/day?date=${w.date}`)).weight?.id;
-    if (!id) { ctx.refresh(); return; }
-    const r = await api('DELETE', `/api/weights/${id}`);
-    toast(r.label, { change: r.change, deleted: true });
-    ctx.refresh();
-  } catch (e) { toast(e.message); }
+  const id = w.id ?? (await api('GET', `/api/day?date=${w.date}`)).weight?.id;
+  return id ? api('DELETE', `/api/weights/${id}`) : ctx.refresh();
 }
+/** The end of a row that opens. The whole row can be pressed; this is the part for the keyboard. */
+const opens = (label) => h('td', { class: 'body-actions' }, h('button', { type: 'button', class: 'chev', 'aria-label': label }));
 
 function weightCard({ all, shown, range, setRange, empty }, ctx) {
   const { goal, status, today } = ctx.state;
   const add = () => weightDialog({ today, last: all.at(-1)?.kg });
-  const title = h('h2', { class: 'tag' }, 'Weight');
+  const title = h('h2', { class: 'tag', style: { '--icon': 'var(--i-scale)' } }, 'Weight');
   if (!all.length) {
     return h('section', { class: 'card is-body' }, title, h('p', { class: 'empty' }, 'Your weight and its trend go here. Add your first weigh-in to start.'),
       h('div', {}, h('button', { type: 'button', class: `btn${empty ? ' main-action' : ''}`, onclick: add }, 'Add weight')));
@@ -90,7 +83,7 @@ function weightCard({ all, shown, range, setRange, empty }, ctx) {
 
 function measurementsCard({ rows, from, range }, ctx) {
   const { today } = ctx.state;
-  const title = h('h2', { class: 'tag' }, 'Measurements');
+  const title = h('h2', { class: 'tag', style: { '--icon': 'var(--i-ruler)' } }, 'Measurements');
   const used = MEASURES.filter(([k]) => rows.some((r) => r[k] != null));
   if (!used.length) {
     return h('section', { class: 'card is-body' }, title, h('p', { class: 'empty' }, 'Waist, chest, hips, arm, thigh and body fat go here. Add the ones you want to follow.'),
@@ -120,26 +113,24 @@ function measurementsCard({ rows, from, range }, ctx) {
         h('td', { class: 'body-spark' }, l.shown.length > 1 && sparkline(l.shown.map((r) => r[l.key]), 'var(--body)', `${l.name}, ${l.shown.length} entries from ${measure(l.key, l.shown[0][l.key])} to ${measure(l.key, l.last[l.key])}`)))))),
     rollsOut(h('details', { class: 'data' }, h('summary', {}, 'Show each entry'),
       h('div', { class: 'table-wrap body-entries' }, h('table', {},
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), used.map(([, name]) => h('th', { scope: 'col', class: 'r' }, name)), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Change')))),
-        h('tbody', {}, [...rows].reverse().filter((r) => r.date >= from).map((r) => h('tr', { 'data-id': `m${r.date}` }, h('th', { scope: 'row' }, dateShort(r.date, today)),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), used.map(([, name]) => h('th', { scope: 'col', class: 'r' }, name)), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Edit')))),
+        h('tbody', {}, [...rows].reverse().filter((r) => r.date >= from).map((r) => h('tr', { 'data-id': `m${r.date}`, class: 'opens', onclick: () => measureDialog({ today, date: r.date, row: r }) }, h('th', { scope: 'row' }, dateShort(r.date, today)),
           used.map(([k]) => h('td', { class: 'r' }, r[k] == null ? '–' : measure(k, r[k]))),
-          h('td', { class: 'body-actions' }, h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change measurements from ${dateLong(r.date)}`, onclick: () => measureDialog({ today, date: r.date, row: r }) }, 'Change'))))))))));
+          opens(`Edit measurements from ${dateLong(r.date)}`)))))))));
 }
 
 function historyCard(shown, ctx) {
   const { today } = ctx.state;
   const newest = [...shown].reverse();
   const notes = newest.some((w) => w.note);
-  const row = (w) => h('tr', { 'data-id': `w${w.date}` },
+  const row = (w) => h('tr', { 'data-id': `w${w.date}`, class: 'opens', onclick: () => weightDialog({ today, date: w.date, kg: w.kg, remove: () => removeWeight(w, ctx) }) },
     h('th', { scope: 'row' }, h('span', { class: 'body-weekday' }, `${weekdayShort(w.date)} `), dateShort(w.date, today)),
     h('td', { class: 'r' }, inColumn(w.kg)), h('td', { class: 'r muted body-trend' }, inColumn(w.trend)),
     notes && h('td', { class: `body-note${w.note ? '' : ' none'}` }, w.note),
-    h('td', { class: 'body-actions' },
-      h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change weight on ${dateLong(w.date)}`, onclick: () => weightDialog({ today, date: w.date, kg: w.kg }) }, 'Change'),
-      iconButton('trash', `Delete weight on ${dateLong(w.date)}`, () => removeWeight(w, ctx))));
+    opens(`Edit weight on ${dateLong(w.date)}`));
   const list = h('tbody', {});
   const box = h('div', { class: 'table-wrap body-history' }, h('table', { class: notes && 'with-notes' },
-    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col', class: 'r' }, 'Weight'), h('th', { scope: 'col', class: 'r' }, 'Trend'), notes && h('th', { scope: 'col', class: 'body-note' }, 'Note'), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Change or delete')))),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col', class: 'r' }, 'Weight'), h('th', { scope: 'col', class: 'r' }, 'Trend'), notes && h('th', { scope: 'col', class: 'body-note' }, 'Note'), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Edit')))),
     list));
   const fill = () => list.replaceChildren(...(showAll ? newest : newest.slice(0, FIRST_ROWS)).map(row));
   const words = () => (showAll ? `Show the latest ${FIRST_ROWS}` : `Show all ${newest.length}`);
@@ -164,7 +155,7 @@ function historyCard(shown, ctx) {
     if (a) a.onfinish = fill; else fill();
     button.scrollIntoView({ block: 'nearest' });
   };
-  return h('section', { class: 'card is-body' }, h('h2', { class: 'tag' }, 'Weigh-ins'), box,
+  return h('section', { class: 'card is-body' }, h('h2', { class: 'tag', style: { '--icon': 'var(--i-calendar)' } }, 'Weigh-ins'), box,
     newest.length > FIRST_ROWS && h('div', {}, h('button', { type: 'button', class: 'btn', onclick: toggle }, words())));
 }
 
@@ -191,11 +182,13 @@ export default {
     };
     return h('div', { class: 'view' },
       h('div', { class: 'page-head' }, h('h1', {}, 'Body'),
-        !empty && h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => measureDialog({ today }) }, 'Add measurements'),
-          h('button', { type: 'button', class: 'btn main-action', onclick: () => weightDialog({ today, last: weights.at(-1)?.kg }) }, 'Add weight'))),
+        !empty && h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => measureDialog({ today }) }, labelled('ruler', 'Add measurements')),
+          h('button', { type: 'button', class: 'btn main-action', onclick: () => weightDialog({ today, last: weights.at(-1)?.kg }) }, labelled('plus', 'Add weight')))),
       !empty && h('div', { class: 'body-range' }, choices('Time to show', 'range', RANGES, range, setRange)),
       weightCard({ all: weights, shown, range, setRange, empty }, ctx),
       measurementsCard({ rows: measurements, from, range }, ctx),
-      shown.length > 0 && historyCard(shown, ctx));
+      shown.length > 0 && historyCard(shown, ctx),
+      // The bar at the bottom of a phone has no room for Photos.
+      h('section', { class: 'card is-body only-narrow' }, cardHead('Photos', { href: '/photos', picture: 'photo' })));
   },
 };

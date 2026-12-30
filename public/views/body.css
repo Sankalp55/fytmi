@@ -1,7 +1,5 @@
 /* Styles only the body screen uses. */
 .body-range legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.body-range .choices { flex-wrap: nowrap; }
-.body-range .choice span { min-width: 44px; justify-content: center; white-space: nowrap; }
 
 .body-now { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 56px; }
 .body-facts { display: flex; flex-wrap: wrap; gap: 12px 40px; padding-bottom: 5px; }
@@ -25,16 +23,18 @@
 .body-history thead th, .body-entries thead th { padding-bottom: 8px; }
 .body-history th:first-child { width: 130px; }
 .body-history td.r, .body-history th.r { width: 110px; }
+.body-history table:not(.with-notes) :is(td, th).r { width: 30%; }
 .body-history .body-note { white-space: normal; padding-left: 26px; overflow-wrap: anywhere; }
+.body-actions .chev { width: 28px; margin-right: 0; }
+.body-actions .chev:focus-visible { outline-offset: -3px; }
 td.body-actions { text-align: right; padding-right: 0; white-space: nowrap; }
-.body-actions .btn, .body-actions .icon-btn { vertical-align: middle; }
 
 @media (max-width: 760px) {
-  .body-range .choices { gap: 6px; }
-  .body-range .choice span { padding: 0 12px; }
+  .body-range .seg { width: 100%; }
+  .body-range .seg .choice span { padding: 0 6px; }
   .body-now { gap: 14px 40px; }
   .body-facts { gap: 12px 28px; }
-  .body-fact .big { font-size: 32px; }
+  .body-fact .big { font-size: 27px; }
   .body-measures .body-spark { padding-left: 8px; width: 28%; }
   .body-measures th, .body-measures td { padding-right: 10px; }
   .body-measures thead th, .body-few, .body-under { white-space: normal; }
@@ -45,17 +45,18 @@ td.body-actions { text-align: right; padding-right: 0; white-space: nowrap; }
   .body-history th, .body-history td { padding-right: 10px; }
   .body-history tbody th { white-space: normal; }
   .body-history th:first-child, .body-history td.r, .body-history th.r { width: auto; }
-  .body-history .btn.quiet { padding: 0 8px; }
-  .body-entries th:last-child, .body-entries td:last-child { position: sticky; right: 0; padding-left: 10px; background: var(--card); }
+  .body-entries th:last-child, .body-entries td:last-child { position: sticky; right: 0; padding-left: 10px; background: var(--solid); }
+  /* It fades out under the last column, so you see that there is more. */
+  .body-entries :is(th, td):last-child::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 28px; background: linear-gradient(90deg, rgb(255 255 255 / 0), #fff); pointer-events: none; }
+  .body-entries :is(th, td):nth-last-child(2) { padding-right: 30px; }
   /* A note goes on its own line under the numbers. */
-  .body-history .with-notes tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) 122px; align-items: center; border-bottom: 1px solid var(--line); }
+  .body-history .with-notes tr { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, .9fr) 44px; align-items: center; border-bottom: 1px solid var(--line); }
   .body-history .with-notes tr > * { border-bottom: 0; }
   .body-history .with-notes tbody tr:last-child { border-bottom: 0; }
   .body-history .with-notes thead .body-note, .body-history .body-note.none { display: none; }
   .body-history td.body-note { grid-row: 2; grid-column: 1 / -1; padding: 0 0 12px; color: var(--ink-2); }
 }
 @media (max-width: 400px) {
-  .body-range .choice span { padding: 0 10px; }
   .body-history th, .body-history td { padding-right: 6px; }
   .body-history td.body-actions { padding-right: 0; }
 }

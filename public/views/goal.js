@@ -1,11 +1,10 @@
 // Goal and me. Until there is a goal this is also the first screen: it asks what you want and works out your food for each day.
-import { h, api, addDays, choices, dateFull, dateShort, field, formDialog, icon, iconButton, number, readNumber as parse, toast, weightNumber } from '../lib/ui.js';
+import { h, api, addDays, cardHead, choices, dateFull, dateShort, field, formDialog, labelled, logOut, number, readNumber as parse, roundButton, toast, weightNumber, wrong } from '../lib/ui.js';
 import { barbell } from '../lib/charts.js';
 import { weightDialog } from '../lib/forms.js';
 import { goalEnds, goalTitle, goalWords } from '../lib/words.js';
 import { EASE, after, chalk, hold, holdLeft, moment, play, roll, still, thud } from '../lib/motion.js';
 import { pullUps } from '../lib/lifter.js';
-import { lean } from './photos.js';
 
 const KINDS = [['lose', 'Lose weight', 'Get down to a target weight'], ['gain', 'Build muscle', 'Get up to a target weight'], ['strength', 'Get stronger', 'Lift more on one exercise'], ['maintain', 'Keep training', 'Train a set number of times a week']];
 const SEXES = [['male', 'Male'], ['female', 'Female'], ['other', 'Prefer not to say']];
@@ -127,7 +126,7 @@ function endSlide(box) {
   box.querySelector('.choice-marker')?.remove();
 }
 
-/** Makes the black of a card you choose spread from the place you pressed, or from its middle. */
+/** Makes the blue of a card you choose spread from the place you pressed, or from its middle. */
 function spread(card, press) {
   const face = card.querySelector('input + span');
   endSlide(card.parentElement); // this is the first choice, so there is none to slide from
@@ -145,7 +144,7 @@ function spread(card, press) {
 function celebrate(button) {
   const r = button.getBoundingClientRect();
   thud(button, 5);
-  for (const [x, count, reach] of [[0.08, 16, 80], [0.5, 26, 130], [0.92, 16, 80]]) chalk(r.x + r.width * x, r.y + 6, { count, reach, color: '#9AA5AB' });
+  for (const [x, count, reach] of [[0.08, 16, 80], [0.5, 26, 130], [0.92, 16, 80]]) chalk(r.x + r.width * x, r.y + 6, { count, reach, color: '#F5317F' });
   pullUps(document.querySelector('.brand .logo'), 3);
 }
 
@@ -204,7 +203,7 @@ function draftFields(draft, { goal, about, name, changed = () => {} }) {
       kind === 'strength' && [
         input('lift_name', 'Lift', { list: 'goal-lifts', maxlength: 60, set: (v) => { draft.typed.lift_name = v; fillBest(); } }),
         h('datalist', { id: 'goal-lifts' }, [...new Set([...draft.known.lifts.map((l) => l.name), ...LIFTS])].map((n) => h('option', { value: n })))],
-      h('div', { class: 'fields' },
+      h('div', { class: 'fields rows' },
         byWeight && [amount('current_kg', 'Current weight'), amount('target_kg', 'Target weight')],
         kind === 'strength' && [amount('lift_start_kg', 'Current best', { hint: 'The most you could lift once. A guess is fine.' }), amount('lift_target_kg', 'Target')],
         kind !== 'maintain' && input('target_date', 'Target date (optional)', { type: 'date', min: addDays(draft.known.today, 1) }),
@@ -221,9 +220,9 @@ function draftFields(draft, { goal, about, name, changed = () => {} }) {
     const kind = draft.text('kind');
     return h('section', { class: 'stack', 'aria-labelledby': goal && 'about-part', 'aria-label': goal ? null : 'About you' },
       goal && h('div', {}, h('h2', { id: 'about-part' }, 'About you'), h('p', { class: 'muted' }, 'Used to work out your calories. You can also add this later.')),
-      name && [input('name', 'Name (optional)', { maxlength: 60 }), units('Units')],
-      h('div', { class: 'fields' }, (kind === 'strength' || kind === 'maintain') && amount('current_kg', 'Current weight'), heightPart(), input('birth_year', 'Birth year', { inputmode: 'numeric', maxlength: 4 })),
-      h('div', { class: 'stack-s' }, pick('sex', 'Sex', SEXES), h('p', { class: 'muted small' }, 'Used only for calories.')),
+      h('div', { class: 'fields rows' }, name && input('name', 'Name (optional)', { maxlength: 60 }), (kind === 'strength' || kind === 'maintain') && amount('current_kg', 'Current weight'), heightPart(), input('birth_year', 'Birth year', { inputmode: 'numeric', maxlength: 4, placeholder: 'Year' })),
+      name && units('Units'),
+      h('div', { class: 'stack-s' }, pick('sex', 'Sex', SEXES), h('p', { class: 'muted small under' }, 'Used only for calories.')),
       h('div', { class: 'goal-options' }, pick('activity', 'Daily activity, training included', ACTIVITY.map(explained))));
   };
   /** The fields and headings on the screen, by their part of the form and what they hold. */
@@ -275,7 +274,6 @@ function kindChoices(draft, legend, picked) {
     picked();
   }));
   el.addEventListener('click', (e) => { press = e.detail ? [e.clientX, e.clientY] : null; }, true);
-  lean(el, '.choice');
   return el;
 }
 
@@ -424,13 +422,13 @@ const lookAround = async (ctx, mode) => { await api('POST', '/api/mode', { mode 
 function newGoalDialog(data, ctx) {
   const draft = new Draft(knownFrom(ctx.state, data));
   const form = goalForm(draft, { legend: 'What do you want to change?' });
-  formDialog('Start a new goal', [h('p', { class: 'prose' }, `Your goal now, “${goalTitle(ctx.state.goal).toLowerCase()}”, is kept in your past goals.`), form.el], {
-    action: 'Start new goal', wide: true,
+  formDialog('New goal', [h('p', { class: 'muted form-note' }, `Your goal now, “${goalTitle(ctx.state.goal).toLowerCase()}”, is kept in your past goals.`), form.el], {
+    action: 'Start', wide: true,
     submit: async (v, all) => {
       if (!draft.text('kind')) throw new Error('Choose what you want to change.');
       if (!form.ok()) throw new Error('Something needs fixing. Look at the marked fields.');
       const r = await draft.saveGoal();
-      celebrate(all.querySelector('.actions .main-action'));
+      celebrate(all.closest('dialog').querySelector('.dialog-head .main-action'));
       advice = null;
       toast('New goal started', { change: r.change });
     },
@@ -446,26 +444,26 @@ function changeGoalDialog(data, ctx) {
   const lift = g.kind === 'strength';
   const shown = g.kind === 'maintain' ? null : Number(weightNumber(lift ? g.lift_target_kg : g.target_kg));
   const [lo, hi] = lift ? [1, 600] : [25, 400];
-  const own = h('div', { class: 'fields goal-own', hidden: !g.own_targets }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: g.kcal }), MACROS.map(([k, name]) => field(name, { name: k, type: 'number', unit: 'g', value: g[k] })));
-  formDialog('Change goal', [
-    h('div', { class: 'fields' },
+  const own = h('div', { class: 'fields rows', hidden: !g.own_targets }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: g.kcal }), MACROS.map(([k, name]) => field(name, { name: k, type: 'number', unit: 'g', value: g[k] })));
+  formDialog('Edit goal', [
+    h('div', { class: 'fields rows' },
       shown != null && [field(lift ? `Target for ${g.lift_name}` : 'Target weight', { name: 'target', type: 'number', unit: 'kg', value: shown }), field('Target date (optional)', { name: 'date', type: 'date', min: addDays(today, 1), value: g.target_date })],
       field('Workouts a week', { name: 'workouts', type: 'number', min: 1, max: 7, value: g.workouts_per_week })),
     field('Why does this matter to you? (optional)', { name: 'why', value: g.why, maxlength: 300 }),
     choices('Food targets for each day', 'targets', [['auto', 'Work them out for me'], ['own', 'I’ll set them']], g.own_targets ? 'own' : 'auto', (v) => { own.hidden = v !== 'own'; }), own], {
     submit: async (v, form) => {
       const body = { workouts_per_week: v.workouts, why: v.why };
-      if (v.workouts == null) throw new Error('Add your workouts a week.');
-      if (!Number.isInteger(v.workouts)) throw new Error('Type a whole number from 1 to 7 for workouts a week.');
+      if (v.workouts == null) throw wrong('workouts', 'Add your workouts a week.');
+      if (!Number.isInteger(v.workouts) || v.workouts < 1 || v.workouts > 7) throw wrong('workouts', 'Type a whole number from 1 to 7 for workouts a week.');
       if (shown != null) {
-        if (v.target == null) throw new Error(lift ? 'Add your target lift.' : 'Add your target weight.');
-        if (v.target < lo || v.target > hi) throw new Error(`The target needs to be between ${lo} and ${hi} kg.`);
+        if (v.target == null) throw wrong('target', lift ? 'Add your target lift.' : 'Add your target weight.');
+        if (v.target < lo || v.target > hi) throw wrong('target', `The target needs to be between ${lo} and ${hi} kg.`);
         if (v.target !== shown) body[lift ? 'lift_target_kg' : 'target_kg'] = v.target;
-        if (form.elements.date.validity.badInput) throw new Error('Finish the date, or clear it.');
+        if (form.elements.date.validity.badInput) throw wrong('date', 'Finish the date, or clear it.');
         body.target_date = v.date || null;
       }
       if (v.targets === 'own') {
-        if (v.kcal == null) throw new Error('Add the calories, or choose “Work them out for me”.');
+        if (v.kcal == null) throw wrong('kcal', 'Add the calories, or choose “Work them out for me”.');
         body.kcal = v.kcal;
         // With only new calories, the grams are worked out to fit them. Otherwise they are what was typed.
         if (v.kcal === g.kcal || MACROS.some(([k]) => v[k] !== g[k])) for (const [k] of MACROS) body[k] = v[k];
@@ -485,7 +483,7 @@ async function patchGoal(body, weights) {
 function detailsDialog(ctx) {
   const draft = new Draft({ ...ctx.state.profile, today: ctx.state.today, lifts: [] });
   const fields = draftFields(draft, { about: true, name: true });
-  formDialog('Change your details', h('div', { class: 'goal-form' }, fields.box), {
+  formDialog('Your details', h('div', { class: 'goal-form' }, fields.box), {
     submit: async () => {
       if (!fields.ok()) throw new Error('Something needs fixing. Look at the marked fields.');
       const r = await api('PUT', '/api/profile', { ...draft.profile(), name: draft.text('name') });
@@ -495,11 +493,11 @@ function detailsDialog(ctx) {
 }
 
 function factDialog(fact) {
-  formDialog(fact ? 'Change what it knows' : 'Add something about you', [
+  formDialog(fact ? 'Edit what it knows' : 'Something about you', [
     field(fact ? 'About you' : 'What should the agent know?', { name: 'text', multiline: true, rows: 3, maxlength: 300, value: fact?.text, placeholder: 'My left knee hurts on stairs' }),
     choices('What is it about?', 'topic', TOPICS, fact?.topic ?? 'health')], {
     submit: async (v) => {
-      if (!v.text) throw new Error('Type something first.');
+      if (!v.text) throw wrong('text', 'Type something first.');
       const r = await (fact ? api('PATCH', `/api/facts/${fact.id}`, v) : api('POST', '/api/facts', v));
       toast(r.already ? 'The agent already knows that' : 'Saved', { change: r.change });
     },
@@ -520,7 +518,7 @@ function goalCard(data, ctx) {
   const useDate = async (target_date) => { try { toast('Date changed', { change: await patchGoal({ target_date }, data.weights) }); ctx.refresh(); } catch (e) { toast(e.message); } };
   return h('section', { class: 'card goal-card', 'aria-labelledby': 'goal-title' },
     h('div', { class: 'goal-now' },
-      h('div', {}, h('h2', { id: 'goal-title' }, g.kind === 'strength' ? `Get stronger: ${g.lift_name}` : goalTitle(g)), h('div', {}, h('span', { class: 'huge' }, target), ' ', h('span', { class: 'unit' }, habit ? `${target === 1 ? 'workout' : 'workouts'} a week` : 'kg'))),
+      h('div', {}, h('h2', { id: 'goal-title', class: 'tag is-me' }, g.kind === 'strength' ? `Get stronger: ${g.lift_name}` : goalTitle(g)), h('div', {}, h('span', { class: 'huge' }, target), ' ', h('span', { class: 'unit' }, habit ? `${target === 1 ? 'workout' : 'workouts'} a week` : 'kg'))),
       h('p', { class: 'prose' }, h('strong', {}, words.lead), ' ', words.rest)),
     h('div', { class: 'stack' }, barbell(status, `${status.plates} of 10 plates loaded. ${words.lead}`), h('div', { class: 'ends' }, h('span', {}, ends[0]), h('span', {}, ends[1]))),
     tell && h('div', { class: 'goal-note', role: 'status' }, tell.notes.map((n) => h('p', { class: 'prose' }, n)),
@@ -528,7 +526,7 @@ function goalCard(data, ctx) {
     h('div', { class: 'goal-daily' },
       h('div', { class: 'stack is-food' }, h('h3', { class: 'tag' }, 'Food each day'),
         g.kcal == null
-          ? [h('p', { class: 'empty' }, missing.length ? `Add your ${listed(missing)} to get your calories worked out.` : 'No food targets yet. Choose “Change goal” to set them.'),
+          ? [h('p', { class: 'empty' }, missing.length ? `Add your ${listed(missing)} to get your calories worked out.` : 'No food targets yet. Choose “Edit goal” to set them.'),
             h('div', { class: 'row' }, !data.weights.length && h('button', { class: 'btn', onclick: () => weightDialog({ today }) }, 'Add weight'), !(profile.height_cm && profile.birth_year) && h('button', { class: 'btn', onclick: () => detailsDialog(ctx) }, 'Add details'))]
           : [h('dl', { class: 'goal-numbers' }, [['kcal', 'Calories', 'kcal'], ...MACROS.map(([k, n]) => [k, n, 'g'])].map(([k, name, u]) => h('div', {}, h('dt', { class: 'muted' }, name), h('dd', {}, h('span', { class: 'big' }, g[k] == null ? '–' : number(g[k])), ` ${u}`)))),
             h('p', { class: 'muted' }, g.own_targets ? 'Set by you.' : 'Worked out for you from your weight, details and goal.')]),
@@ -540,9 +538,8 @@ function aboutCard(ctx) {
   const { profile: p } = ctx.state;
   const named = (list, v) => list.find((x) => x[0] === v)?.[1];
   const rows = [p.name && ['Name', p.name], ['Birth year', p.birth_year], ['Height', p.height_cm && heightText(p.height_cm, p.units === 'imperial')], ['Sex', named(SEXES, p.sex)], ['Daily activity', named(ACTIVITY, p.activity)], ['Units', named(UNITS, p.units)]].filter(Boolean);
-  return h('section', { class: 'card', 'aria-labelledby': 'me-title' }, h('h2', { id: 'me-title' }, 'About you'),
-    h('dl', { class: 'goal-me' }, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', { class: !v && 'muted' }, v || 'Not added')))),
-    h('div', {}, h('button', { class: 'btn', onclick: () => detailsDialog(ctx) }, 'Change details')));
+  return h('section', { class: 'card', 'aria-labelledby': 'me-title' }, cardHead('About you', { id: 'me-title', picture: 'figure', action: roundButton('edit', 'Edit your details', () => detailsDialog(ctx)) }),
+    h('dl', { class: 'goal-me' }, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', { class: !v && 'muted' }, v || 'Not added')))));
 }
 
 /** Something that is gone: it slides out, and what is below it closes the gap. `gap` is the space above it in its parent. */
@@ -558,41 +555,58 @@ function factsCard(facts) {
   const all = left.length ? [...knew.filter((f) => left.includes(f) || facts.some((x) => x.id === f.id)).map((f) => facts.find((x) => x.id === f.id) ?? f), ...facts.filter((f) => !knew.some((x) => x.id === f.id))] : facts;
   knew = facts;
   const row = (f) => (left.includes(f)
-    ? h('li', { 'aria-hidden': 'true' }, h('span', {}, f.text), h('span', { class: 'icon-btn' }, icon('edit')))
-    : h('li', { 'data-id': f.id }, h('span', {}, f.text), iconButton('edit', `Change: ${f.text}`, () => factDialog(f))));
-  // The groups and the button have an id too, so they move along with the rows.
+    ? h('li', { class: 'opens', 'aria-hidden': 'true' }, h('span', {}, f.text), h('span', { class: 'chev' }))
+    : h('li', { 'data-id': f.id, class: 'opens', onclick: () => factDialog(f) }, h('span', {}, f.text), h('button', { type: 'button', class: 'chev', 'aria-label': `Edit: ${f.text}` })));
+  // The groups have an id too, so they move along with the rows.
   const group = (topic, name, list) => {
     const gone = list.every((f) => left.includes(f));
     const el = h('div', { 'data-id': topic, 'aria-hidden': gone && 'true' }, h('h3', {}, name), h('ul', { class: 'list' }, list.map(row)));
     if (gone) closeUp(el, 18); else el.querySelectorAll('li[aria-hidden]').forEach((li) => closeUp(li));
     return el;
   };
-  const add = h('button', { class: 'btn', onclick: () => factDialog() }, 'Add something');
   return h('section', { class: 'card goal-facts', 'aria-labelledby': 'facts-title' },
-    h('div', {}, h('h2', { id: 'facts-title' }, 'What the agent knows about you'), h('p', { class: 'muted' }, 'It reads this every time you write to it.')),
+    h('div', {}, cardHead('What the agent knows', { id: 'facts-title', picture: 'sparkle', action: roundButton('plus', 'Add something about you', () => factDialog()) }), h('p', { class: 'muted small' }, 'It reads this every time you write to it.')),
     TOPICS.map(([topic, name]) => [topic, name, all.filter((f) => f.topic === topic)]).filter(([, , list]) => list.length).map((g) => group(...g)),
-    !facts.length && h('p', { class: 'empty' }, 'Nothing yet. Add an injury, food you avoid or when you train, or just tell the agent.'),
-    h('div', { 'data-id': 'add' }, add));
+    !facts.length && h('p', { class: 'empty' }, 'Nothing yet. Add an injury, food you avoid or when you train, or just tell the agent.'));
+}
+
+function passwordDialog({ email }) {
+  const secret = (label, name, more) => field(label, { type: 'password', name, required: true, ...more });
+  formDialog('Change password', [
+    h('input', { type: 'text', name: 'username', autocomplete: 'username', value: email, hidden: true }), // tells a password manager which account it is
+    h('div', { class: 'fields rows' }, secret('Password you use now', 'current', { autocomplete: 'current-password', placeholder: 'Required' }),
+      secret('New password', 'password', { autocomplete: 'new-password', placeholder: 'Required', hint: 'At least 8 characters.' }))], {
+    action: 'Save',
+    submit: async (v, form) => {
+      // Not from `v`: a space at either end is part of a password.
+      await api('POST', '/api/password', { current: form.elements.current.value, password: form.elements.password.value });
+      return { label: 'Password changed. You’re logged out everywhere else.' };
+    },
+  });
 }
 
 function settings(ctx) {
-  const { agent, dataFolder, mode } = ctx.state;
-  const row = (title, ...content) => h('div', {}, h('h3', {}, title), h('div', { class: 'stack' }, content));
+  const { account, agent, dataFolder, mode } = ctx.state;
+  /** Rows in one white block, with its name above and what there is to say about it below, as in Settings on an iPhone. */
+  const group = (title, rows, ...notes) => h('div', { class: 'set' }, h('h3', {}, title), h('div', { class: 'set-list' }, rows), notes.filter(Boolean).map((n) => h('p', { class: 'muted small' }, n)));
+  const fact = (name, value) => h('div', { class: 'set-row' }, h('span', {}, name), h('span', { class: 'muted' }, value));
+  const press = (name, onclick, kind = '') => h('button', { type: 'button', class: `set-row ${kind}`, onclick }, name);
   const setModel = async (model) => { try { await api('PUT', '/api/model', { model }); toast(`The agent now uses ${MODELS[model]?.[0] ?? model}`); } catch (e) { toast(e.message); ctx.refresh(); } };
-  return h('section', { class: 'goal-settings', 'aria-labelledby': 'settings-title' }, h('h2', { id: 'settings-title' }, 'Settings'),
-    row('Agent',
+  const sent = 'When you write to the agent, your message, any photo you attach and the parts of your log it needs go to Claude to be answered. Everything else stays on this Mac.';
+  return h('section', { class: 'goal-settings', 'aria-labelledby': 'settings-title' }, h('h2', { id: 'settings-title', class: 'over' }, 'Settings'),
+    h('div', { class: 'set-columns' },
+      h('div', { class: 'set-column' },
+        group('Account', [fact('Email', account.email), press('Change password', () => passwordDialog(account), 'chev'), press('Log out', () => logOut().catch((e) => toast(e.message)), 'bad')],
+          'Other people who log in here see only their own log.'),
+        group('Your data', [fact('Saved in', h('code', {}, dataFolder)), h('a', { class: 'set-row act', href: '/api/export', download: true }, 'Download my data')],
+          'The download is one file with everything except the photo files.'),
+        group('Example data', press(mode === 'example' ? 'Go to my own log' : 'Look around with example data', () => lookAround(ctx, mode === 'example' ? 'mine' : 'example').catch((e) => toast(e.message)), 'act'),
+          mode === 'example' ? 'You’re looking at a made-up person’s log. Yours is kept apart from it.' : 'Twelve weeks from a made-up person, so you can see what each screen looks like. Your own log stays as it is.')),
       agent.available
-        ? h('p', { class: 'prose' }, 'It runs on Claude Code on this Mac, with the account you’re signed in to there.')
-        : [h('p', { class: 'prose' }, 'The agent can’t answer yet, because Claude Code isn’t on this Mac. Everything else works without it. To turn it on:'),
-          h('ol', { class: 'goal-steps' }, h('li', {}, 'Install Claude Code from ', h('a', { href: 'https://claude.com/claude-code', target: '_blank', rel: 'noreferrer' }, 'claude.com/claude-code'), '.'), h('li', {}, 'Open Terminal, type ', h('code', {}, 'claude'), ' and sign in.'), h('li', {}, 'Reload this page.'))],
-      agent.available && h('div', { class: 'goal-options' }, choices('Which Claude model answers', 'model', agent.models.map((m) => (MODELS[m] ? explained([m, ...MODELS[m]]) : [m, m])), agent.model, setModel)),
-      h('p', { class: 'prose' }, 'When you write to the agent, your message, any photo you attach and the parts of your log it needs go to Claude to be answered. Everything else stays on this Mac.')),
-    row('Your data',
-      h('p', {}, 'Saved in ', h('code', {}, dataFolder)),
-      h('div', { class: 'row' }, h('a', { class: 'btn', href: '/api/export', download: true }, 'Download my data'), h('span', { class: 'muted' }, 'One file with everything except the photo files.'))),
-    row('Example data',
-      h('p', { class: 'prose' }, mode === 'example' ? 'You’re looking at a made-up person’s log. Yours is kept apart from it.' : 'Twelve weeks from a made-up person, so you can see what each screen looks like. Your own log stays as it is.'),
-      h('div', {}, h('button', { class: 'btn', onclick: () => lookAround(ctx, mode === 'example' ? 'mine' : 'example').catch((e) => toast(e.message)) }, mode === 'example' ? 'Go to my own log' : 'Look around with example data'))));
+        ? group('Agent', h('div', { class: 'goal-options' }, choices(h('span', { class: 'sr' }, 'Which Claude model answers'), 'model', agent.models.map((m) => (MODELS[m] ? explained([m, ...MODELS[m]]) : [m, m])), agent.model, setModel)),
+          'The Claude model that answers you. It runs on Claude Code on this Mac, with the account you’re signed in to there.', sent)
+        : group('Agent', h('div', { class: 'set-off' }, h('p', {}, 'The agent can’t answer yet, because Claude Code isn’t on this Mac. Everything else works without it. To turn it on:'),
+          h('ol', { class: 'goal-steps' }, h('li', {}, 'Install Claude Code from ', h('a', { href: 'https://claude.com/claude-code', target: '_blank', rel: 'noreferrer' }, 'claude.com/claude-code'), '.'), h('li', {}, 'Open Terminal, type ', h('code', {}, 'claude'), ' and sign in.'), h('li', {}, 'Reload this page.'))), sent)));
 }
 
 export default {
@@ -606,14 +620,14 @@ export default {
     if (!goal) {
       const more = location.pathname === '/goal';
       return h('div', { class: 'view' },
-        h('div', { class: 'stack-s' }, h('h1', {}, 'What do you want to change?'), h('p', { class: 'muted' }, 'Pick a goal. Fytmi works out your food for each day and shows how far you’ve come.')),
+        h('div', { class: 'stack-s goal-ask' }, h('h1', {}, 'What do you want to change?'), h('p', { class: 'muted' }, 'Pick a goal. Fytmi works out your food for each day and shows how far you’ve come.')),
         setupPage(data, ctx),
         (!more || agent.available) && h('div', { class: 'row goal-instead' }, !more && h('button', { type: 'button', class: 'btn quiet', onclick: () => lookAround(ctx, 'example').catch((e) => toast(e.message)) }, 'Look around with example data'),
           agent.available && h('button', { type: 'button', class: 'btn quiet', onclick: () => ctx.ask('I want to ') }, 'Tell the agent instead')),
         more && [factsCard(data.facts), settings(ctx)]);
     }
     return h('div', { class: 'view' },
-      h('div', { class: 'page-head' }, h('h1', {}, 'Goal and me'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => newGoalDialog(data, ctx) }, 'Start a new goal'), h('button', { class: 'btn main-action', onclick: () => changeGoalDialog(data, ctx) }, 'Change goal'))),
+      h('div', { class: 'page-head' }, h('h1', {}, 'Goal and me'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => newGoalDialog(data, ctx) }, labelled('plus', 'New goal')), h('button', { class: 'btn main-action', onclick: () => changeGoalDialog(data, ctx) }, labelled('edit', 'Edit goal')))),
       goalCard(data, ctx),
       h('div', { class: 'goal-you' }, aboutCard(ctx), factsCard(data.facts)),
       settings(ctx));

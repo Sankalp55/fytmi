@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+<defs>
+<linearGradient id="a" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#8FC3FF"/><stop offset=".4" stop-color="#BBD9FF"/><stop offset="1" stop-color="#E2ECFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="b" x1="1" y1="0" x2=".4" y2="1"><stop stop-color="#C4B5FF"/><stop offset=".5" stop-color="#DCD6FF"/><stop offset="1" stop-color="#EEF0FF" stop-opacity="0"/></linearGradient>
+<linearGradient id="l" x1="0" x2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+</defs>
+<path fill="url(#b)" d="M0 190C240 60 520 40 800 190S1380 330 1600 90V760H0Z"/>
+<path fill="none" stroke="url(#l)" stroke-width="3" d="M0 190C240 60 520 40 800 190S1380 330 1600 90"/>
+<path fill="url(#a)" d="M0 330C220 210 420 260 700 430S1260 640 1600 380V1000H0Z"/>
+<path fill="none" stroke="url(#l)" stroke-width="3" d="M0 330C220 210 420 260 700 430S1260 640 1600 380"/>
+</svg>

@@ -1,5 +1,5 @@
 // One day of food and water, and the calories for the 14 days up to it.
-import { h, api, toast, icon, number, unit, addDays, dateLong, dateFull, dateShort, weekdayShort } from '../lib/ui.js';
+import { h, api, toast, icon, roundButton, number, unit, addDays, dateLong, dateFull, dateShort, weekdayShort } from '../lib/ui.js';
 import { barChart, meterRow } from '../lib/charts.js';
 import { mealDialog } from '../lib/forms.js';
 import { slotName, slotNow, foodWords, proteinLeft } from '../lib/words.js';
@@ -44,6 +44,7 @@ function dayPicker(date, ctx) {
       return;
     }
     el.value = date;
+    el.parentElement.classList.remove('typing');
     if (d) toast('Pick today or an earlier day.');
   };
   const step = (id, name, label, to, off) => h('button', { type: 'button', id, class: 'icon-btn', 'aria-label': label, title: label, disabled: off, onclick: () => goTo(ctx, to, id) }, icon(name));
@@ -51,16 +52,18 @@ function dayPicker(date, ctx) {
     !last && h('button', { type: 'button', class: 'btn', onclick: () => goTo(ctx, today, 'food-date') }, 'Today'),
     step('food-prev', 'left', 'Previous day', addDays(date, -1), date <= FIRST_DAY),
     // Typing a date changes it one part at a time, so a typed date waits for Enter or for leaving the box.
-    h('input', {
+    h('label', { class: 'food-day' }, h('span', { 'aria-hidden': 'true' }, last ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : `${weekdayShort(date)} ${dateShort(date)}`), h('input', {
       type: 'date', id: 'food-date', 'aria-label': 'Go to a day', value: date, min: FIRST_DAY, max: today,
-      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.target); } else if (/^(\d|Arrow.*|Backspace|Delete)$/.test(e.key)) typing = true; },
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.target); } else if (e.key === 'Escape' && typing) { typing = false; e.target.value = date; e.target.parentElement.classList.remove('typing'); } else if (/^(\d|Arrow.*|Backspace|Delete)$/.test(e.key)) { typing = true; e.target.parentElement.classList.add('typing'); } },
+      onkeyup: (e) => { if (e.key === 'Tab') e.target.parentElement.classList.add('typing'); }, // with the keyboard you see which part you are on
+      onclick: (e) => { try { e.target.showPicker(); } catch { /* it opens by itself, or you type */ } },
       onchange: (e) => { if (!typing) commit(e.target); },
-      onblur: (e) => { if (typing && e.target.isConnected) commit(e.target); },
-    }),
+      onblur: (e) => { e.target.parentElement.classList.remove('typing'); if (typing && e.target.isConnected) commit(e.target); },
+    })),
     step('food-next', 'right', 'Next day', addDays(date, 1), last));
 }
 
-/** Eaten against target, filled in yellow. Past the target, a mark shows where it was. */
+/** Eaten against target, filled in. Past the target, a mark shows where it was. */
 function eatenBar(name, eaten, target, text) {
   const over = eaten > target;
   return h('div', { class: 'food-bar', role: 'meter', 'aria-label': name, 'aria-valuenow': eaten, 'aria-valuemin': 0, 'aria-valuemax': Math.max(eaten, target), 'aria-valuetext': `${number(eaten)} of ${text(target)}` },
@@ -76,7 +79,7 @@ function calories(day, ctx) {
   const protein = Math.round(day.totals.protein);
   const need = day.targets?.protein;
   const [short, about] = need ? proteinLeft(protein, need, !isToday) : [];
-  return h('section', { class: 'card is-food' }, h('h2', { class: 'tag' }, 'Calories and protein'),
+  return h('section', { class: 'card is-food' }, h('h2', { class: 'tag', style: { '--icon': 'var(--i-flame)' } }, 'Calories and protein'),
     h('div', { class: 'food-sum' },
       h('div', {}, h('span', { class: 'huge' }, number(eaten)), ' ', h('span', { class: 'unit' }, target ? `of ${kcalText(target)}` : 'kcal eaten')),
       target ? h('p', { class: 'food-left' }, amount && h('strong', {}, amount), rest && ` ${rest}`)
@@ -153,13 +156,13 @@ function water(day) {
   };
   const none = day.water <= 0;
   const less = Math.min(250, day.water) || 250;
-  return h('section', { class: 'card is-food' }, h('h2', { class: 'tag', 'data-home': 'water' }, 'Water'),
+  return h('section', { class: 'card is-water' }, h('h2', { class: 'tag', 'data-home': 'water' }, 'Water'),
     h('div', {}, h('span', { class: 'big' }, `${number(day.water / 1000, 2)} L`), unit.imperial && ` ${ounces(day.water).trim()}`),
     glasses(day.water),
     h('div', { class: 'food-water' },
-      [250, 500].map((ml) => h('button', { type: 'button', class: 'btn', onclick: () => add(ml) }, `Add ${ml} ml${ounces(ml)}`)),
       // Stays focusable at zero, so the keyboard doesn't lose its place on the last tap.
-      h('button', { type: 'button', class: 'btn quiet', 'aria-disabled': none && 'true', onclick: () => { if (!none) add(-less); } }, `Take off ${less} ml${ounces(less)}`)));
+      h('button', { type: 'button', class: 'btn', 'aria-label': `Take off ${less} ml${ounces(less)}`, title: `Take off ${less} ml${ounces(less)}`, 'aria-disabled': none && 'true', onclick: () => { if (!none) add(-less); } }, icon('minus')),
+      [250, 500].map((ml) => h('button', { type: 'button', class: 'btn', onclick: () => add(ml) }, h('span', { class: 'sr' }, 'Add '), icon('plus'), `${ml} ml${ounces(ml)}`))));
 }
 
 let copying = false;
@@ -263,14 +266,14 @@ function eaten(day, before, foods, ctx) {
     return h('div', { class: 'food-group' },
       h('div', { class: 'food-row food-group-head', 'data-id': slot }, h('h3', {}, slotName[slot]),
         list.length ? nums(sum('kcal'), sum('protein')) : day.meals.length > 0 && h('span', { class: 'food-none muted' }, isToday ? 'Nothing yet' : 'Nothing logged'),
-        h('button', { type: 'button', class: 'btn food-end', onclick: () => add(slot) }, 'Add', h('span', { class: 'sr' }, ` to ${slotName[slot].toLowerCase()}`))),
+        Object.assign(roundButton('plus', `Add to ${slotName[slot].toLowerCase()}`, () => add(slot)), { className: 'round food-end' })),
       list.length > 0 && h('ul', {}, list.map((m) => h('li', { 'data-id': m.id }, h('button', { type: 'button', class: 'food-row food-item', onclick: () => change(m) },
         h('span', { class: 'food-name' }, m.name, m.estimated ? [' ', h('span', { class: 'muted small' }, 'estimated')] : ''),
-        ' ', nums(m.kcal, m.protein), ' ', h('span', { class: 'food-end food-change' }, 'Change'))))));
+        ' ', nums(m.kcal, m.protein), ' ', h('span', { class: 'food-end chev' }, h('span', { class: 'sr' }, 'Edit')))))));
   }));
   carryOver(log, date);
-  return h('section', { class: 'card food-eaten' },
-    h('div', { class: 'row between' }, h('h2', {}, 'What you ate'),
+  return h('section', { class: 'card is-food food-eaten' },
+    h('div', { class: 'row between' }, h('h2', { class: 'tag' }, isToday ? 'Meals' : 'Meals that day'),
       h('div', { class: 'row' },
         before.length > 0 && h('button', { type: 'button', class: 'btn', onclick: () => copyFood(before, date, fromName) }, isToday ? 'Copy yesterday’s food' : `Copy food from ${fromName}`),
         h('button', { type: 'button', class: 'btn main-action', onclick: () => add(nextSlot()) }, 'Add food'))),
@@ -299,8 +302,8 @@ function fortnight(day, days, ctx) {
     });
     chart.querySelector('thead th').textContent = 'Day';
   }
-  return h('section', { class: 'card' },
-    h('div', { class: 'stack-s' }, h('h2', { class: 'tag is-food' }, isToday ? 'Calories, last 14 days' : `Calories, 14 days up to ${dateShort(day.date, today)}`), words && h('p', { class: 'muted' }, words)),
+  return h('section', { class: 'card is-food' },
+    h('div', { class: 'stack-s' }, h('h2', { class: 'tag', style: { '--icon': 'var(--i-chart)' } }, isToday ? 'Calories, last 14 days' : `Calories, 14 days up to ${dateShort(day.date, today)}`), words && h('p', { class: 'muted' }, words)),
     chart ?? h('p', { class: 'empty' }, 'No food in these 14 days. Each day you log shows here as a bar.'));
 }
 
@@ -317,7 +320,7 @@ export default {
   },
   render({ day, foods, before, days }, ctx) {
     return h('div', { class: 'view food-view' },
-      h('div', { class: 'page-head' }, h('h1', {}, `Food ${onDay(day.date, ctx.state.today)}`), dayPicker(day.date, ctx)),
+      h('div', { class: 'page-head' }, h('h1', {}, 'Food', h('span', { class: 'sr' }, ` ${onDay(day.date, ctx.state.today)}`)), dayPicker(day.date, ctx)),
       h('div', { class: 'food-top' }, calories(day, ctx), water(day)),
       eaten(day, before, foods, ctx),
       fortnight(day, days, ctx));

@@ -1,6 +1,6 @@
 # Design screens
 
-The screens Fytmi was built from, with example data for a made-up person. Each one is also a page in [`pages/`](pages/): download the folder and open any page in a browser. The menu links work, the buttons don't.
+The first design of Fytmi, with example data for a made-up person. The app now looks different: closer to Apple's own apps, with accounts. Each one is also a page in [`pages/`](pages/): download the folder and open any page in a browser. The menu links work, the buttons don't.
 
 ## Today
 

@@ -192,15 +192,8 @@ export function snapshot(root) {
   };
 }
 
-/** Draws a marker pen over a few words, once. The colour is --lit, set in the styles. */
-export function highlight(el, { delay = 500 } = {}) {
-  el.classList.add('lit');
-  if (moment() === 'enter') whenSeen(el, play(el, [{ backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }], { ms: 620, delay, ease: 'cubic-bezier(.4, 0, .2, 1)' }));
-  return el;
-}
-
 /** A small dip, as when something heavy is put down on it. */
-export const thud = (el, far = 4) => play(el, [{ transform: 'none' }, { transform: `translateY(${far}px)`, offset: 0.22, easing: EASE.hop }, { transform: 'none' }], { ms: 520, ease: 'ease-out' });
+export const thud = (el, far = 4) => play(el, [{ transform: 'none' }, { transform: `translateY(${far}px)`, offset: 0.22, easing: EASE.hop }, { transform: 'none' }], { ms: 520, ease: 'ease-out', composite: 'add', fill: 'none' });
 
 /** After a redraw: moves what is somewhere else, rolls what has another number, and lets new entries land. Without `news` what comes into view isn't new, such as older weigh-ins. */
 export function settle(root, before, { news = true } = {}) {
@@ -229,9 +222,9 @@ export function settle(root, before, { news = true } = {}) {
     const was = before.plates[n];
     const is = p.classList.contains('loaded');
     if (is && !was.loaded) loadPlate(p, 120 + 110 * more++, { puff: true });
-    else if (!is && was.loaded) play(p, [{ transform: 'none', background: 'var(--ink)', borderColor: 'var(--ink)' }, { transform: 'translateX(40px)', background: 'var(--ink)', borderColor: 'var(--ink)', opacity: 0, offset: 0.7 }, { transform: 'none', opacity: 0, offset: 0.71 }, {}], { ms: 520 });
+    else if (!is && was.loaded) play(p, [{ transform: 'none', background: '#F5317F' }, { transform: 'translateX(40px)', background: '#F5317F', opacity: 0, offset: 0.7 }, { transform: 'none', opacity: 0, offset: 0.71 }, {}], { ms: 520 });
     const i = p.firstElementChild;
-    if (i && !was.loaded) play(i, [{ width: `calc((100% + 4px) * ${was.fill || 0})` }, {}], { ms: 700, ease: EASE.land });
+    if (i && !was.loaded) play(i, [{ width: `calc(100% * ${was.fill || 0})` }, {}], { ms: 700, ease: EASE.land });
   });
   [...root.querySelectorAll('.week-day')].forEach((d, n) => d.querySelectorAll('.week-bar i').forEach((peg) => { if (before.pegs.get(n) && !before.pegs.get(n).has(peg.className)) dropPeg(peg, 80); }));
 }
@@ -239,7 +232,7 @@ export function settle(root, before, { news = true } = {}) {
 /** A new entry: the rows below make room, then it slides in and lands. */
 export function arrive(el, { delay = 90 } = {}) {
   play(el, [{ transform: 'translateX(36px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 520, delay, ease: EASE.land });
-  play(el, [{ backgroundColor: 'var(--arrive, #FFF3C9)' }, { backgroundColor: 'var(--arrive, #FFF3C9)', offset: 0.4 }, {}], { ms: 1500, delay, ease: 'ease-out' });
+  play(el, [{ backgroundColor: 'var(--arrive, rgb(0 113 227 / .1))' }, { backgroundColor: 'var(--arrive, rgb(0 113 227 / .1))', offset: 0.4 }, {}], { ms: 1500, delay, ease: 'ease-out' });
 }
 const dropPeg = (peg, delay) => play(peg, [{ transform: 'translateY(-26px)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none' }], { ms: 460, delay, ease: EASE.land });
 
@@ -269,6 +262,13 @@ function loadBar(bar) {
   return end;
 }
 
+const GLASS = '.card, .prog-sheet, .goal-settings, .goal-preview';
+/** Fades something in. A see-through box cuts the glass in it off from the wall behind, so the pieces of glass fade by themselves. */
+function fade(el, how) {
+  if (!el.matches(GLASS) && el.querySelector(GLASS)) for (const c of el.children) fade(c, how);
+  else play(el, [{ opacity: 0 }, { opacity: 1 }], { ease: 'linear', ...how });
+}
+
 /**
  * A screen you just opened. The screens lie under each other in the order of the menu, so a screen further down comes in from below,
  * and `way` is 1, -1 or 0. What is lower on the page travels a bit further, which makes the whole thing feel heavy.
@@ -277,7 +277,9 @@ export function enter(root, { way = 1 } = {}) {
   const view = root.querySelector('.view');
   if (!view || still()) return;
   [...view.children].slice(0, 7).forEach((el, i) => {
-    if (way) play(el, [{ transform: `translateY(${way * (22 + i * 16)}px)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none' }], { ms: 480, ease: EASE.out });
+    if (!way) return;
+    play(el, [{ transform: `translateY(${way * (22 + i * 16)}px)` }, { transform: 'none' }], { ms: 480, ease: EASE.out });
+    fade(el, { ms: 168 });
   });
   const bar = view.querySelector('.barbell');
   const loaded = bar && loadBar(bar);

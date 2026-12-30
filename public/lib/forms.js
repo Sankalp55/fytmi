@@ -1,31 +1,33 @@
 // The small add and edit dialogs that more than one screen uses.
-import { h, api, field, choices, formDialog, unit, toUser, fromUser, weightNumber, number, dateShort, dateFull } from './ui.js';
+import { h, api, field, choices, formDialog, unit, toUser, fromUser, weightNumber, number, dateShort, dateFull, wrong } from './ui.js';
 import { slotNow, slotName, proteinWords } from './words.js';
 
 const dateField = (value, today) => field('Date', { name: 'date', type: 'date', value, max: today });
 
-export function weightDialog({ today, date = today, kg, last }) {
+export function weightDialog({ today, date = today, kg, last, remove }) {
   // Changing a weight keeps its day: a new day would be a second weigh-in, not a change.
-  return formDialog(kg ? 'Change weight' : 'Add weight', h('div', { class: 'fields' },
-    field('Weight', { name: 'w', type: 'number', unit: 'kg', value: kg ? weightNumber(kg) : null, placeholder: last ? weightNumber(last) : '' }), kg ? h('p', { class: 'muted', style: { 'padding-bottom': '11px' } }, dateFull(date)) : dateField(date, today)), {
+  return formDialog(kg ? 'Edit weight' : 'Add weight', h('div', { class: 'fields rows' },
+    field('Weight', { name: 'w', type: 'number', unit: 'kg', value: kg ? weightNumber(kg) : null, placeholder: last ? weightNumber(last) : '' }), kg ? h('p', { class: 'pair' }, 'Date', h('span', { class: 'muted' }, dateFull(date))) : dateField(date, today)), {
     submit: (v) => {
-      if (v.w == null) throw new Error('Type your weight.');
-      if (!kg && !v.date) throw new Error('Pick the day.');
+      if (v.w == null) throw wrong('w', 'Type your weight.');
+      if (!kg && !v.date) throw wrong('date', 'Pick the day.');
       if (kg && v.w === Number(weightNumber(kg))) return null; // shown rounded, so saving it untouched would change it
       return api('POST', '/api/weights', { kg: v.w, date: kg ? date : v.date });
     },
+    remove,
   });
 }
 
 export const MEASURES = [['waist', 'Waist'], ['chest', 'Chest'], ['hips', 'Hips'], ['arm', 'Arm'], ['thigh', 'Thigh'], ['body_fat', 'Body fat']];
 export function measureDialog({ today, date = today, row }) {
   const shown = (k) => (row?.[k] == null ? null : Math.round((k === 'body_fat' ? row[k] : toUser.length(row[k])) * 10) / 10);
-  return formDialog(row ? 'Change measurements' : 'Add measurements', [
-    h('p', { class: 'muted' }, row ? dateFull(row.date) : 'Fill in any you have.'),
-    h('div', { class: 'fields' }, MEASURES.map(([k, name]) => field(name, { name: k, type: 'number', unit: k === 'body_fat' ? '%' : unit.length, value: shown(k) }))),
-    !row && dateField(date, today)], {
+  return formDialog(row ? 'Edit measurements' : 'Add measurements', [
+    h('p', { class: 'muted small', style: { 'text-align': 'center' } }, row ? dateFull(row.date) : 'Fill in any you have.'),
+    h('div', { class: 'fields rows' }, MEASURES.map(([k, name]) => field(name, { name: k, type: 'number', unit: k === 'body_fat' ? '%' : unit.length, value: shown(k) }))),
+    !row && h('div', { class: 'fields rows' }, dateField(date, today))], {
     submit: (v) => {
-      if (!row && !v.date) throw new Error('Pick the day.');
+      if (!row && MEASURES.every(([k]) => v[k] == null)) throw wrong('waist', 'Add at least one measurement.');
+      if (!row && !v.date) throw wrong('date', 'Pick the day.');
       const out = { date: row ? row.date : v.date };
       // Only what was typed is sent, so inches never nudge a value saved in cm. A cleared box removes that value.
       for (const [k] of MEASURES) if (v[k] !== shown(k)) out[k] = v[k] == null ? null : k === 'body_fat' ? v[k] : fromUser.length(v[k]);
@@ -47,23 +49,23 @@ export function mealDialog({ today, date = today, slot = slotNow(), meal, foods 
   let known = meal ?? null; // the food these numbers belong to
   const what = field('What did you eat?', { name: 'name', value: meal?.name, placeholder: '2 rotis, a bowl of dal and curd', maxlength: 500, oninput: () => show() });
   const box = what.querySelector('input');
-  const numbers = h('div', { class: 'fields', hidden: Boolean(tell) }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: meal?.kcal }), MACROS.map(([k, n]) => field(n, { name: k, type: 'number', unit: 'g', value: meal?.[k] })));
-  const about = h('p', { class: 'muted', 'aria-live': 'polite' });
-  const own = tell && h('div', {}, h('button', { type: 'button', class: 'link', onclick: () => { numbers.hidden = false; own.hidden = true; show(); numbers.querySelector('input').focus(); } }, 'Type the numbers yourself'));
+  const numbers = h('div', { class: 'fields rows', hidden: Boolean(tell) }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: meal?.kcal }), MACROS.map(([k, n]) => field(n, { name: k, type: 'number', unit: 'g', value: meal?.[k] })));
+  const about = h('p', { class: 'muted small form-note', 'aria-live': 'polite' });
+  const own = tell && h('div', { class: 'form-note' }, h('button', { type: 'button', class: 'link', onclick: () => { numbers.hidden = false; own.hidden = true; show(); numbers.querySelector('input').focus(); } }, 'Type the numbers yourself'));
   const same = () => known && box.value.trim() === known.name;
   const show = () => { about.hidden = !numbers.hidden; about.textContent = same() ? numbersText(known) : 'The agent works out the calories and protein.'; };
   const fill = (f) => { known = f; box.value = f.name; for (const k of ['kcal', 'protein', 'carbs', 'fat']) numbers.querySelector(`[name=${k}]`).value = f[k] ?? ''; show(); };
   show();
-  return formDialog(meal ? 'Change food' : 'Add food', [
-    what, about, numbers,
-    !meal && foods.length > 0 && h('div', { class: 'stack-s' }, h('h3', {}, 'Eaten before'), h('div', { class: 'choices' }, foods.slice(0, 6).map((f) => h('button', { type: 'button', class: 'btn quiet', style: { background: 'var(--chalk)', 'white-space': 'normal', 'text-align': 'left' }, onclick: () => fill(f) }, f.name)))),
+  return formDialog(meal ? 'Edit food' : 'Add food', [
+    h('div', { class: 'stack-s' }, what, about, own), numbers,
+    !meal && foods.length > 0 && h('div', { class: 'stack-s' }, h('h3', { class: 'group-name' }, 'Eaten before'), h('ul', { class: 'pick-list' }, foods.slice(0, 5).map((f) => h('li', {}, h('button', { type: 'button', onclick: () => fill(f) }, h('span', {}, f.name), h('span', { class: 'muted num' }, `${number(f.kcal)} kcal`)))))),
     choices('Meal', 'slot', Object.entries(slotName), meal?.slot ?? slot),
-    dateField(meal?.date ?? date, today), own], {
+    h('div', { class: 'fields rows' }, dateField(meal?.date ?? date, today))], {
     submit: async (v) => {
-      if (!v.name) throw new Error('Type what you ate.');
-      if (!v.date) throw new Error('Pick the day.');
+      if (!v.name) throw wrong('name', 'Type what you ate.');
+      if (!v.date) throw wrong('date', 'Pick the day.');
       const typed = !numbers.hidden;
-      if (typed && v.kcal == null) throw new Error('Type the calories.');
+      if (typed && v.kcal == null) throw wrong('kcal', 'Type the calories.');
       if (!typed && !same()) {
         if (meal && (v.slot !== meal.slot || v.date !== meal.date)) await api('PATCH', `/api/meals/${meal.id}`, { slot: v.slot, date: v.date });
         tell(v.name, v);
@@ -85,7 +87,9 @@ const load = (kg) => weightNumber(kg, 2);
 const repsText = (n) => `${n ?? '–'} ${n === 1 ? 'rep' : 'reps'}`;
 const setText = (s) => (s.kg ? `${s.reps ?? '–'} × ${load(s.kg)} kg` : repsText(s.reps));
 const timeText = (s) => [s.km != null && `${Math.round(toUser.distance(s.km) * 100) / 100} ${unit.distance}`, s.minutes != null && `${s.minutes} min`].filter(Boolean).join(' in ') + (s.kg ? ` with ${load(s.kg)} kg` : '') + (s.reps ? ` for ${repsText(s.reps)}` : '');
-export function setsText(sets) {
+/** A number stays on one line with what belongs to it. */
+export const setsText = (sets) => setsWords(sets).replaceAll(' × ', '\u00a0×\u00a0').replace(/(\d) (?=[a-z])/g, '$1\u00a0').replaceAll('at ', 'at\u00a0').replace(/(\d)\u00a0(at|in|with|for)\b/g, '$1 $2');
+function setsWords(sets) {
   if (!sets.length) return '';
   const timed = (s) => s.km != null || s.minutes != null;
   if (sets.some(timed)) return sets.map((s) => (timed(s) ? timeText(s) : setText(s))).join(', ');

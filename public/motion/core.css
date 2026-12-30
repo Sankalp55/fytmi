@@ -11,21 +11,20 @@
 .roll { position: absolute; inset: 0; pointer-events: none; -webkit-text-fill-color: currentcolor; }
 .roll i { position: absolute; overflow: hidden; font-style: normal; text-align: center; }
 /* Only the band the digits stand in, so a spinning one never shows over the line above. */
-.roll .dial { clip-path: inset(15% 0 21%); }
+.roll .dial { clip-path: inset(15% 0 14%); }
 .roll i::before { content: attr(data-c); display: block; white-space: pre; transform: translateY(var(--roll)); }
 
 /* The menu: one marker that slides to where you are. */
 .nav ul { position: relative; }
-.nav-marker { position: absolute; border-radius: 8px; background: var(--ink); list-style: none; pointer-events: none; }
+.nav-marker { position: absolute; border-radius: 11px; background: rgb(0 0 0 / .07); list-style: none; pointer-events: none; }
 .nav li a { position: relative; transition: color .18s ease, background-color .18s ease; }
 .nav ul.marked li a[aria-current] { background: transparent; }
 /* On paper the marker would be where it is on the screen, and not where the menu is. */
-@media print { .nav-marker { display: none; } .nav ul.marked li a[aria-current] { background: var(--ink); } }
+@media print { .nav-marker { display: none; } .nav ul.marked li a[aria-current] { background: var(--line); } }
+
+@media (max-width: 760px) { .nav-marker { border-radius: 28px; background: rgb(118 118 128 / .15); } }
 
 .brand .logo { overflow: visible; }
 
-/* A stroke of chalk through the lower half of a few words. */
-.lit { background: linear-gradient(transparent 50%, var(--lit, #D8DFE3) 50% 89%, transparent 89%) no-repeat 0 0 / 100% 100%; padding: 1px 2px; margin: 0 -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-
 .lifter { width: 38px; height: 32px; overflow: visible; }
-.lifter-bar { fill: #8E9AA1; }
+.lifter-bar { fill: #7E8A92; }

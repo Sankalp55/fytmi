@@ -1,5 +1,6 @@
 // Small shared toolkit for every screen. Text always goes in as text, never as HTML.
 import { hold } from './motion.js';
+import { lens } from './glass.js';
 import { origin, growDialog, closeDialog, busy, drawTick, shake, TICK, goneIn, springUp, dropDown, countdown, slideChoice, resumeSlide, unfold } from './effects.js';
 
 const SVG = new Set(['svg', 'path', 'line', 'polyline', 'circle', 'rect', 'g', 'text', 'title']);
@@ -23,8 +24,41 @@ export function h(tag, props, ...children) {
 let log = null; // 'mine' or 'example': the log this page is showing
 export const setLog = (name) => { log = name; };
 export const logName = () => log;
-/** Says which log the page is showing, so the server can refuse a change meant for the other one. */
-export const headers = () => ({ 'x-repbook': '1', ...(log && { 'x-repbook-log': log }) });
+let account = null; // whose page this is
+export const setAccount = (id) => { account = id; };
+/** Says whose page this is and which log it shows, so the server can refuse a change meant for another one. */
+export const headers = () => ({ 'x-repbook': '1', ...(account && { 'x-repbook-account': account }), ...(log && { 'x-repbook-log': log }) });
+/** Something you typed that isn't saved yet: a form in a dialog, your first goal, or a message to the agent. */
+const typing = () => document.querySelector('dialog[open] form, .main form[data-typed]') || [...document.querySelectorAll('.agent-form textarea')].some((t) => t.value.trim());
+document.addEventListener('input', (e) => { e.target.closest?.('form')?.setAttribute('data-typed', ''); });
+/** The login ended in the middle of typing, because it ran out or the password was changed elsewhere: the log goes out of sight, what you typed stays, and it can still be saved after logging in in another tab. */
+function loggedOut() {
+  if (document.body.hasAttribute('data-out')) return;
+  document.body.setAttribute('data-out', '');
+  const note = () => h('p', { class: 'logged-out', role: 'alert' }, 'You were logged out. What you typed is still here. ', h('a', { href: '/login', target: '_blank' }, 'Log in in a new tab'), ', then come back.');
+  for (const place of document.querySelectorAll('.main, dialog[open] .dialog-body')) place.prepend(note());
+  document.querySelector('.agent-form')?.before(note()); // seen only where the agent covers the page
+}
+function loggedIn() {
+  if (!document.body.hasAttribute('data-out')) return;
+  document.body.removeAttribute('data-out');
+  document.querySelectorAll('.logged-out').forEach((p) => p.remove());
+  dispatchEvent(new Event('logged-in'));
+}
+/** You logged out in another tab, or someone else logged in there. This page isn't yours any more, so it goes with everything on it, and what was waiting for an answer never gets one. */
+export async function stillYours(res, data) {
+  if (res.status !== 401 && !data?.reload) { loggedIn(); return; }
+  if (res.status === 401 && data?.ended && typing()) { loggedOut(); throw Object.assign(new Error('You were logged out, so this wasn’t saved. Log in in a new tab, then try again here.'), { out: true }); }
+  document.body.hidden = true;
+  const at = location.pathname + location.search;
+  location.replace(res.status === 401 ? `/login?${at === '/' ? '' : `next=${encodeURIComponent(at)}&`}out=1` : '/');
+  await new Promise(() => {});
+}
+export async function logOut() {
+  await api('POST', '/api/logout');
+  document.body.hidden = true;
+  location.replace('/login');
+}
 let saved = false;
 /** True once after you saved something yourself, so that the screen shows it at once. */
 export const youSaved = () => { const was = saved; saved = false; return was; };
@@ -35,7 +69,8 @@ export async function api(method, path, body) {
     res = await fetch(path, { method, headers: { ...headers(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch { throw Object.assign(new Error('Fytmi isn’t running. Start it again, then reload this page.'), { offline: true }); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  await stillYours(res, data);
+  if (!res.ok) throw wrong(data.field, data.error || 'Something went wrong. Try again.');
   return data;
 }
 
@@ -46,11 +81,11 @@ export function toast(text, { change, deleted, stay } = {}) {
   const box = document.getElementById('toasts');
   const byKeyboard = document.activeElement?.matches(':focus-visible');
   const from = log;
-  const el = h('div', { class: 'toast' }, h('span', {}, text), change && h('button', { type: 'button', onclick: async () => {
+  const el = lens(h('div', { class: 'toast' }, h('span', {}, text), change && h('button', { type: 'button', onclick: async () => {
     if (el.contains(document.activeElement)) document.getElementById('main')?.focus({ preventScroll: true });
     dropDown(el);
     await undo(change, from);
-  } }, 'Undo'));
+  } }, 'Undo')));
   // It stays while you point at it or have the focus on it.
   let timer = null;
   const held = { pointer: false, focus: false };
@@ -102,7 +137,7 @@ export const fromUser = { length: (v) => (imperial ? v * 2.54 : v), distance: (v
 /** "81.2" and "81.2 kg" */
 export const weightNumber = (kg, d = 1) => trim(kg, d);
 export const weight = (kg, d = 1) => (kg == null ? '–' : `${weightNumber(kg, d)} kg`);
-export const length = (cm) => (cm == null ? '–' : `${trim(toUser.length(cm), 1)} ${unit.length}`);
+export const length = (cm) => (cm == null ? '–' : `${trim(toUser.length(cm), 1)}\u00a0${unit.length}`);
 export const distance = (km) => (km == null ? '–' : `${trim(toUser.distance(km), 2)} ${unit.distance}`);
 export const number = (n, d = 0) => (n == null ? '–' : Number(trim(n, d)).toLocaleString('en-GB'));
 
@@ -145,7 +180,9 @@ export function choices(legend, name, options, value, onchange) {
 /** Only the buttons. The marker slides from the old choice to the new one, also when onchange draws them all again. */
 export function choiceRow(name, options, value, onchange) {
   let now = options.findIndex(([v]) => v === value);
-  const box = h('div', { class: 'choices' }, options.map(([v, text], i) => h('label', { class: 'choice' },
+  // A few short words share one groove. Anything longer stands on its own.
+  const few = options.length < 5 && options.every(([, text]) => typeof text === 'string') && options.reduce((n, [, text]) => n + text.length, 0) < 40;
+  const box = h('div', { class: `choices${few ? ' seg' : ''}` }, options.map(([v, text], i) => h('label', { class: 'choice' },
     h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => { slideChoice(box, name, now, i); now = i; onchange?.(v); } }), h('span', {}, text))));
   resumeSlide(box, name, now);
   return box;
@@ -165,12 +202,13 @@ export function values(form) {
  * Opens a dialog and returns it. Call dialog.close() to finish. Forms belong here, because screens redraw when data changes.
  * close(wait) closes it at once too, but leaves its picture in place that many ms before it goes.
  */
-export function openDialog(title, content, { wide } = {}) {
+export function openDialog(title, content, { wide, alert, done } = {}) {
   const back = document.activeElement;
   const from = origin();
   const heading = `d${++ids}`;
-  const d = h('dialog', { class: wide && 'wide', 'aria-labelledby': heading },
-    h('div', { class: 'dialog-head' }, h('h2', { id: heading }, title), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))),
+  const close = !alert && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'));
+  const d = h('dialog', { class: alert ? 'alert' : wide && 'wide', 'aria-labelledby': heading },
+    h('div', { class: 'dialog-head' }, close, h('h2', { id: heading }, title), done),
     h('div', { class: 'dialog-body' }, content));
   // Focus goes back to where it was, unless something else (the agent box) has taken it on purpose.
   d.addEventListener('close', () => { const a = document.activeElement; const free = !a || a === document.body || d.contains(a); if (!d.classList.contains('leaving')) d.remove(); if (free && back?.isConnected) back.focus(); });
@@ -178,23 +216,30 @@ export function openDialog(title, content, { wide } = {}) {
   d.close = (wait) => { if (d.open) closeDialog(d, { from, opened, wait }); };
   // Escape closes it the same way. A file picker inside sends `cancel` too.
   d.addEventListener('cancel', (e) => { if (e.target === d) { e.preventDefault(); d.close(); } });
+  d.addEventListener('scroll', () => d.classList.toggle('scrolled', d.scrollTop > 4), { passive: true }); // the bar covers what goes by under it
   document.body.append(d);
   d.showModal();
-  d.querySelector('.dialog-body :is(input:not([type=radio],[type=file]), select, textarea)')?.focus();
+  d.querySelector('.dialog-body :is(input:not([type=radio],[type=file],[hidden]), select, textarea)')?.focus();
   growDialog(d, from);
   return d;
 }
+/** A problem with one box of a form, by the name of the box. The form goes to it. */
+export const wrong = (box, text) => Object.assign(new Error(text), { box });
+const shield = () => { const el = h('div', { class: 'shield' }); document.body.append(el); setTimeout(() => el.remove(), 400); };
 /**
- * A form in a dialog. `submit` gets the values and does the saving; the dialog closes when it succeeds
- * and shows the problem when it doesn't. Returning {label, change} shows a message with Undo.
+ * A form in a dialog, with its button at the top right, where it is always in reach. `submit` gets the values and does the saving;
+ * the dialog closes when it succeeds and shows the problem when it doesn't. Returning {label, change} shows a message with Undo.
+ * With `alert` it is a question instead, with its two answers under it.
  */
-export function formDialog(title, content, { action = 'Save', submit, remove, wide }) {
+export function formDialog(title, content, { action = 'Save', submit, remove, wide, alert }) {
   const problem = h('p', { class: 'error', role: 'alert', hidden: true });
-  const button = h('button', { class: 'btn main-action' }, action);
-  const drop = remove && h('button', { type: 'button', class: 'btn danger', style: { 'margin-right': 'auto' }, onclick: () => work(remove) }, 'Delete');
+  const id = `d${++ids}form`;
+  const button = h('button', { class: `btn main-action${alert ? ' danger' : ''}`, form: id }, action);
+  const drop = remove && h('button', { type: 'button', class: 'btn danger', onclick: () => work(remove) }, 'Delete');
   const work = async (fn, saved) => {
     const had = !problem.hidden;
     const used = saved ? button : drop;
+    if (used.classList.contains('busy')) return; // pressed twice
     button.disabled = true;
     problem.style.visibility = 'hidden'; // it keeps its place, or the button would move while you press it
     busy(used, true);
@@ -208,6 +253,7 @@ export function formDialog(title, content, { action = 'Save', submit, remove, wi
       const wait = saved && r !== null && d.open ? drawTick(button) : 0;
       saving = performance.now() + wait + goneIn();
       d.close(wait);
+      if (!saved) shield();
       if (r?.label) toast(saved && r.change ? `Saved: ${r.label.replace(/^Changed /, '')}` : r.label, { change: r.change, deleted: !saved });
     } catch (e) {
       saving = 0;
@@ -218,7 +264,8 @@ export function formDialog(title, content, { action = 'Save', submit, remove, wi
       if (!had) unfold(problem);
       shake(d);
       button.disabled = false;
-      if (!d.contains(document.activeElement)) button.focus(); // a button that is switched off loses the focus
+      const box = e.box && form.elements[e.box];
+      if (box?.focus) box.focus(); else if (!d.contains(document.activeElement)) button.focus(); // a button that is switched off loses the focus
     }
   };
   const read = () => {
@@ -228,19 +275,33 @@ export function formDialog(title, content, { action = 'Save', submit, remove, wi
     odd.focus();
     throw new Error(`${odd.labels[0].textContent} needs to be a number.`);
   };
-  const form = h('form', { class: 'stack', novalidate: true, onsubmit: (e) => { e.preventDefault(); work(() => submit(read(), form), true); } }, content, problem,
-    h('div', { class: 'actions' }, drop, h('button', { type: 'button', class: 'btn quiet', onclick: () => d.close() }, 'Cancel'), button));
-  const d = openDialog(title, form, { wide });
+  const form = h('form', { class: 'stack', id, novalidate: true, onsubmit: (e) => { e.preventDefault(); work(() => submit(read(), form), true); }, onkeydown: (e) => { if (!alert && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); button.click(); } } }, alert ? [content, problem] : [problem, content],
+    h('div', { class: 'actions' }, alert ? [h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'), button] : drop));
+  const d = openDialog(title, form, { wide, alert, done: !alert && button });
   return d;
 }
 /** Asks before something that can't be undone. */
 export function confirmDialog(title, text, action, run) {
-  return formDialog(title, h('p', { class: 'prose' }, text), { action, submit: run });
+  return formDialog(title, h('p', { class: 'prose' }, text), { action, submit: run, alert: true });
 }
 
+/** Small line pictures on a grid of 24, with round ends, as heavy as the words beside them. */
 const PATHS = {
-  close: 'M6 6l12 12M18 6L6 18', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', edit: 'M4 20h4L19 9l-4-4L4 16v4z', plus: 'M12 5v14M5 12h14', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
-  photo: 'M4 7h4l2-2h4l2 2h4v12H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', stop: 'M7 7h10v10H7z', more: 'M6 12h.01M12 12h.01M18 12h.01',
+  today: 'M12 20.200C6.500 16.500 3 13.200 3 9.200A4.900 4.900 0 0 1 7.900 4.300c1.700 0 3.200.9 4.100 2.300.9-1.400 2.400-2.300 4.100-2.300A4.900 4.900 0 0 1 21 9.200c0 4-3.500 7.300-9 11z',
+  workouts: 'M7 6.500v11M17 6.500v11M3.500 9.500v5M20.500 9.500v5M7 12h10',
+  food: 'M5.500 3v4.500a3 3 0 0 0 6 0V3M8.500 3v18M18 21v-7.500M18 13.500c-2 0-3.200-1-3.200-4.200S16 3 18 3z',
+  body: 'M12 6.300a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4.500 8.800c5 1.600 10 1.600 15 0M9.500 9.800v5L8 21.500M14.500 9.800v5l1.500 6.700M9.500 15h5',
+  photos: 'M6 4.500h12A2.500 2.500 0 0 1 20.500 7v10a2.500 2.500 0 0 1-2.500 2.500H6A2.500 2.500 0 0 1 3.500 17V7A2.500 2.500 0 0 1 6 4.500zM3.500 16l4-3.800a1.500 1.500 0 0 1 2 0l4 3.800 1.700-1.500a1.500 1.500 0 0 1 2 0l3.300 2.800M15.500 9h.01',
+  progress: 'M3.500 4v13A3.500 3.500 0 0 0 7 20.500h13.500M7.500 14.500l3.700-4.200 3.200 2.700L20 6.500M15.800 6.500H20v4.200',
+  me: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6.300 18.500c1-2.400 3.200-3.700 5.700-3.700s4.700 1.300 5.700 3.700M12 12.200a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  close: 'M6.500 6.500l11 11M17.500 6.500l-11 11', left: 'M14.500 5l-7 7 7 7', right: 'M9.500 5l7 7-7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', up: 'M12 19.500v-14M5.800 11.500L12 5.300l6.200 6.200',
+  edit: 'M14.500 6l3.500 3.500M4.500 19.500l1-4.200L16.300 4.500a1.900 1.900 0 0 1 2.700 0l.5.500a1.900 1.900 0 0 1 0 2.700L8.700 18.500z',
+  trash: 'M4.500 6.500h15M9.500 6.500V5A1.500 1.500 0 0 1 11 3.500h2A1.500 1.500 0 0 1 14.500 5v1.500M6.500 6.500l.8 11.700a2.300 2.300 0 0 0 2.300 2.300h4.800a2.300 2.300 0 0 0 2.300-2.300l.8-11.700M10.300 10.500l.2 6M13.700 10.500l-.2 6',
+  photo: 'M5.500 7.500h1.700c.6 0 1-.3 1.300-.8l.6-1C9.400 5.200 9.900 5 10.400 5h3.200c.5 0 1 .2 1.300.7l.6 1c.3.500.7.800 1.300.800h1.700A2.500 2.500 0 0 1 21 10v7a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17v-7a2.500 2.500 0 0 1 2.500-2.500zM12 16.500a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600z',
+  ruler: 'M15.500 3.500l5 5-12 12-5-5zM12.500 6.500l2 2M9.500 9.500l2 2M6.500 12.500l2 2',
+  sparkle: 'M10.500 4c.6 4.300 2.200 5.900 6.500 6.500-4.300.6-5.900 2.200-6.500 6.500-.6-4.300-2.200-5.900-6.500-6.500 4.300-.6 5.900-2.200 6.500-6.500zM18.500 15c.3 2 1 2.700 3 3-2 .3-2.700 1-3 3-.3-2-1-2.700-3-3 2-.3 2.700-1 3-3z',
+  chat: 'M12 20c5 0 9-3.400 9-7.700s-4-7.800-9-7.800-9 3.500-9 7.800c0 2.200 1 4.100 2.700 5.500-.1 1-.6 2-1.500 2.800 1.600 0 3.100-.5 4.200-1.300.8.300 1.700.7 2.600.7z',
+  stop: 'M7 7h10v10H7z', more: 'M6 12h.01M12 12h.01M18 12h.01',
 };
 /** The Fytmi name as drawn letters. The pink y is a person holding on to the letters beside it. */
 export const logo = () => h('svg', { class: 'logo', viewBox: '0 0 742 260', 'aria-hidden': 'true' },
@@ -254,5 +315,12 @@ export const logo = () => h('svg', { class: 'logo', viewBox: '0 0 742 260', 'ari
     h('path', { d: 'M 80 70H 120Q 144 70 157.31 89.97L 200 154L 242.69 89.97Q 256 70 280 70H 320V 106H 308Q 290 106 280.02 120.98L 187.33 260H 129.33L 171 197.5L 119.98 120.98Q 110 106 92 106H 80Z' }),
     h('circle', { cx: 200, cy: 64, r: 27 })));
 
-export const icon = (name) => h('svg', { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3 : 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, h('path', { d: PATHS[name] }));
+export const icon = (name) => h('svg', { class: 'icon', viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3 : 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, h('path', { d: PATHS[name] }));
 export const iconButton = (name, label, onclick) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, title: label, onclick }, icon(name));
+/** A small round button at the end of the top line of a card. */
+export const roundButton = (name, label, onclick) => h('button', { type: 'button', class: 'round', 'aria-label': label, title: label, onclick }, icon(name));
+/** What goes in a button of the bar at the top: a picture and words. On a phone only the picture shows, and the words are read out. */
+export const labelled = (name, text) => [icon(name), h('span', {}, text)];
+/** The top line of a card: its name with a small picture, a way to the screen it is about, and a button. `picture` is one of the --i-… in the styles. */
+export const cardHead = (title, { href, picture, action, id, home } = {}) => h('div', { class: 'card-head' },
+  h('h2', { class: 'tag', id, 'data-home': home, style: picture && { '--icon': `var(--i-${picture})` } }, href ? h('a', { href }, title) : title), action);

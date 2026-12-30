@@ -24,11 +24,14 @@ export function origin() {
 }
 
 const sheet = matchMedia('(max-width: 760px)'); // as in styles.css, where a dialog sits on the bottom edge
+/** Whether it comes up from the bottom edge. A question stands in the middle, on a phone too. */
+const low = (d) => sheet.matches && !d.classList.contains('alert');
 const LANDED = 'perspective(1400px) translate(0px, 0px) rotateX(0deg) rotateY(0deg) scale(1)';
 /** How the dialog looks while it is still in the button: small, in its place, and turned away on the side it hangs from. */
-function inButton(box, from) {
-  if (sheet.matches) return 'translateY(100%)';
-  if (!from) return 'perspective(1400px) translate(0px, 48px) rotateX(-12deg) rotateY(0deg) scale(.86)';
+function inButton(d, from) {
+  const box = d.getBoundingClientRect();
+  if (low(d)) return 'translateY(100%)';
+  if (!from || sheet.matches) return 'perspective(1400px) translate(0px, 48px) rotateX(-12deg) rotateY(0deg) scale(.86)';
   const now = from.el.isConnected && from.el.getBoundingClientRect();
   const b = now && now.width ? now : from.box; // the screen may have been redrawn since
   const row = b.width > 240 && from.x != null; // out of a whole row, it comes from where you pressed
@@ -41,7 +44,7 @@ function inButton(box, from) {
 /** Lets a dialog that was just opened grow out of what opened it. Its parts follow in three beats. */
 export function growDialog(d, from) {
   if (still()) return;
-  play(d, [{ transform: inButton(d.getBoundingClientRect(), from), opacity: sheet.matches ? 1 : 0 }, { opacity: 1, offset: 0.16 }, { transform: sheet.matches ? 'translateY(0)' : LANDED }], { ms: 480, ease: EASE.land });
+  play(d, [{ transform: inButton(d, from), opacity: low(d) ? 1 : 0 }, { opacity: 1, offset: 0.16 }, { transform: low(d) ? 'translateY(0)' : LANDED }], { ms: 480, ease: EASE.land });
   const body = d.querySelector('.dialog-body');
   const parts = [...(body.children.length === 1 ? body.firstElementChild : body).children];
   const last = parts.findLast((p) => p.matches('.actions'));
@@ -60,7 +63,7 @@ export function closeDialog(d, { from, opened, wait = 0 }) {
   if (still()) { shut(); return; }
   const { transform, opacity } = getComputedStyle(d);
   d.getAnimations().forEach((a) => a.cancel());
-  const to = inButton(d.getBoundingClientRect(), from);
+  const to = inButton(d, from);
   // On top of another dialog it has to stay in the layer that dialogs are in.
   const open = [...document.querySelectorAll('dialog[open]')];
   const over = open.length > 1 && open.at(-1) === d;
@@ -77,7 +80,7 @@ export function closeDialog(d, { from, opened, wait = 0 }) {
   if (wait) setTimeout(() => dark.classList.remove('catching'), wait);
   const how = { ms: sheet.matches ? 240 : 210, delay: wait, ease: EASE.leave, fill: 'both' };
   play(dark, [{ opacity: Math.min(1, (performance.now() - opened) / DIM) }, { opacity: 0 }], { ...how, ease: 'ease-out' });
-  after(play(d, [{ transform: transform === 'none' ? (sheet.matches ? 'translateY(0)' : LANDED) : transform, opacity }, { opacity: 1, offset: 0.75 }, { transform: to, opacity: sheet.matches ? 1 : 0 }], how), () => {
+  after(play(d, [{ transform: transform === 'none' ? (low(d) ? 'translateY(0)' : LANDED) : transform, opacity }, { opacity: 1, offset: 0.75 }, { transform: to, opacity: low(d) ? 1 : 0 }], how), () => {
     d.remove();
     dark.remove();
     if (from?.el.isConnected && !sheet.matches) thud(from.el, 2);
@@ -101,7 +104,7 @@ export function drawTick(button) {
 export const goneIn = () => (sheet.matches ? 200 : 0);
 /** The dialog says no, as a head does. A sheet stays put, because its sides are the sides of the window: what is on it moves. */
 export function shake(d) {
-  for (const el of sheet.matches ? d.children : [d]) {
+  for (const el of low(d) ? d.children : [d]) {
     el.getAnimations().forEach((a) => { if (a.id === 'shake') a.cancel(); });
     play(el, [0, -9, 8, -6, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { ms: 380, ease: 'linear', composite: 'add', id: 'shake' });
   }
@@ -255,7 +258,7 @@ export function moveParts(before, parts, { kind = () => '', follow } = {}) {
 }
 
 /* ---- what follows the pointer ---- */
-const REACH = { button: 46, card: 110 }; // how near is near, in pixels
+const REACH = 46; // how near is near, in pixels
 const ROWS = '.main :is(li[data-id], .list > li, .food-group-head, tbody tr)';
 
 /** Main buttons lean a little towards the pointer. The way back is a spring in controls.css. */
@@ -267,8 +270,8 @@ function lean(at) {
     const r = b.getBoundingClientRect();
     const [dx, dy] = [at.x - r.x - r.width / 2, at.y - r.y - r.height / 2];
     const gap = Math.hypot(Math.max(0, Math.abs(dx) - r.width / 2), Math.max(0, Math.abs(dy) - r.height / 2));
-    if (gap > REACH.button || !r.width) continue;
-    const pull = 4 * (1 - gap / REACH.button);
+    if (gap > REACH || !r.width) continue;
+    const pull = 4 * (1 - gap / REACH);
     const [x, y] = [between(dx / (r.width / 2), -1, 1), between(dy / (r.height / 2), -1, 1)];
     const far = Math.max(1, Math.hypot(x, y));
     near.add(b);
@@ -278,25 +281,6 @@ function lean(at) {
   for (const b of leaning) if (!near.has(b)) { b.classList.remove('leaning'); b.style.translate = ''; }
   leaning.clear();
   near.forEach((b) => leaning.add(b));
-}
-
-/** The edge of a card lights up on the side the pointer is on. `drawn` is true when the screen was only drawn again. */
-const lit = new Set();
-function light(at, main, drawn) {
-  const near = new Set();
-  if (at && !still()) for (const c of main.querySelectorAll('.card')) {
-    const r = c.getBoundingClientRect();
-    if (Math.hypot(Math.max(r.left - at.x, 0, at.x - r.right), Math.max(r.top - at.y, 0, at.y - r.bottom)) < REACH.card) near.add([c, at.x - r.x, at.y - r.y]);
-  }
-  for (const c of lit) c.classList.remove('near', 'at-once');
-  lit.clear();
-  for (const [c, x, y] of near) {
-    c.style.setProperty('--px', `${Math.round(x)}px`);
-    c.style.setProperty('--py', `${Math.round(y)}px`);
-    c.classList.add('near');
-    c.classList.toggle('at-once', drawn);
-    lit.add(c);
-  }
 }
 
 /** One soft highlight for all the rows of a card. It slides to the row under the pointer. */
@@ -336,7 +320,6 @@ export function startEffects() {
   const look = (drawn = false) => {
     const free = at && !document.querySelector('dialog[open], .scrim.catching') ? at : null;
     lean(at);
-    light(free, main, drawn);
     follow(free, drawn);
   };
   const ask = () => { asked ||= requestAnimationFrame(() => { asked = 0; look(); }); };
@@ -345,6 +328,6 @@ export function startEffects() {
   document.documentElement.addEventListener('pointerleave', away);
   addEventListener('blur', away);
   addEventListener('scroll', () => { if (at) ask(); }, { passive: true, capture: true });
-  // After a redraw the light and the highlight are back in place at once, and once more when everything has settled.
+  // After a redraw the highlight is back in place at once, and once more when everything has settled.
   new MutationObserver(() => { if (at) { look(true); setTimeout(() => { if (at) ask(); }, 550); } }).observe(main, { childList: true });
 }

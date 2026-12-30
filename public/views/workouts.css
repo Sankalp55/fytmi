@@ -1,48 +1,54 @@
 /* Styles only the workouts screen uses, and its form (which Today opens too). */
-.workouts-split { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 20px 32px; align-items: start; }
+.workouts-split { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 20px 36px; align-items: start; }
+.workouts-split h3 { color: var(--ink-2); font-size: 13px; }
 .workouts-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .workouts-month { display: flex; flex-direction: column; gap: 10px; }
-.workouts-month .card { padding-top: 6px; padding-bottom: 6px; gap: 0; }
-.workouts-entry { display: grid; grid-template-columns: 172px minmax(0, 1fr) auto; gap: 4px 24px; padding: 16px 0; border-top: 1px solid var(--line); }
-.workouts-entry:first-child { border-top: 0; }
+.workouts-month .over { align-items: baseline; }
+.over h3 { font: inherit; }
+.over .small { font: 400 13px/1.3 var(--text); }
+.workouts-month .card { padding-top: 4px; padding-bottom: 4px; gap: 0; }
+/* The picture of what kind of entry it is, in its colour. */
+.disc { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--c); }
+.disc .icon { width: 22px; height: 22px; stroke-width: 2.2; }
+.workouts-entry { position: relative; display: grid; grid-template-columns: 40px 164px minmax(0, 1fr) auto; gap: 4px 16px; padding: 16px 0; }
+/* The line starts at the words, not under the picture. */
+.workouts-entry + .workouts-entry::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--line); }
+.workouts-name { display: flex; flex-direction: column; gap: 1px; }
 .workouts-entry h4 { margin: 0; font: 600 15px/1.35 var(--text); overflow-wrap: anywhere; }
-.workouts-did { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.workouts-did div { display: grid; grid-template-columns: minmax(0, 156px) minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; }
-.workouts-do { display: flex; flex-direction: column; align-items: flex-end; margin: -10px -12px -10px 0; }
-.workouts-do .btn { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.workouts-did { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding-top: 1px; }
+.workouts-did div { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; }
+.workouts-did .num { color: var(--ink-2); overflow-wrap: break-word; }
+.workouts-do { display: flex; align-items: flex-start; margin: -8px -12px -8px 0; }
+.workouts-do .btn { padding: 0 11px; font-weight: 500; }
 .workouts-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 
-.workout-form { display: flex; flex-direction: column; gap: 18px; }
-.workout-form-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px); gap: 14px; }
-.workout-form-end { padding-top: 18px; border-top: 1px solid var(--line); }
-.workout-form-exercise { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 372px); gap: 12px 32px; padding: 18px 0; border-top: 1px solid var(--line); }
-.workout-form-name { display: flex; align-items: center; gap: 4px; }
+.workout-form { display: flex; flex-direction: column; gap: 20px; }
+.workout-form-list { display: flex; flex-direction: column; gap: 12px; }
+.workout-form-exercise { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 372px); gap: 14px 32px; padding: 16px; border-radius: 22px; background: #fff; }
+.workout-form-exercise .field > label { padding-left: 0 !important; }
+.workout-form-exercise input:not([type=radio]) { background-color: var(--chalk) !important; }
+.workout-form-exercise .seg { width: fit-content !important; background: var(--chalk); }
+.workout-form-name { display: flex; align-items: center; gap: 4px; margin-right: -8px; }
 .workout-form-name input { flex: 1; min-width: 0; }
 .workout-form-sets { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .workout-form-set { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .workout-form-set input { appearance: textfield; font-weight: 600; font-variant-numeric: tabular-nums; }
 .workout-form-set input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .workout-form-add { align-self: flex-start; margin-left: 34px; }
-/* Quieter than the usual choice buttons: there is one pair for every exercise, and Save has to stand out. */
-.workout-form-exercise .choice span { min-height: 44px; padding: 0 12px; font-size: 14px; border-color: var(--line); color: var(--ink-2); }
-.workout-form-exercise .choice input:checked + span { background: #E3E8EA; border-color: var(--ink); color: var(--ink); }
-.workout-form-gone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
-.workout-form > .workout-form-gone { padding: 8px 8px 8px 16px; border: 0; border-radius: 10px; background: var(--chalk); }
-/* Save stays in reach however long the list gets. */
-.workout-form ~ .actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -24px -24px; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--card); }
-.workout-form ~ .error { position: sticky; bottom: 68px; z-index: 1; margin: 0 -24px; padding: 10px 24px; background: var(--card); }
-/* The box you tab to stays clear of the error too. */
-dialog:has(.workout-form ~ .error:not([hidden])) { scroll-padding-bottom: 180px; }
+.workout-form-gone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 8px 8px 16px; border-radius: 22px; background: #fff; }
 
-@media (max-width: 980px) {
-  .workouts-entry { grid-template-columns: 172px minmax(0, 1fr); }
-  .workouts-do { grid-column: 2; flex-direction: row; align-items: center; margin: 0 0 -8px -12px; }
+@media (max-width: 1100px) {
+  .workouts-entry { grid-template-columns: 40px 164px minmax(0, 1fr); }
+  .workouts-do { grid-column: 3; margin: 0 0 -8px -11px; }
+  .workouts-did div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .workouts-split { grid-template-columns: minmax(0, 1fr); }
-  .workouts-entry { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .workouts-do { grid-column: 1; }
-  .workout-form-end { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workout-form-top { grid-template-columns: minmax(0, 1fr) minmax(0, 150px); }
-  .workout-form-exercise { grid-template-columns: minmax(0, 1fr); }
+  .workouts-entry { grid-template-columns: 40px minmax(0, 1fr); gap: 8px 12px; }
+  .workouts-entry + .workouts-entry::before { left: 52px; }
+  .workouts-did, .workouts-do { grid-column: 2; }
+  .workouts-did div { grid-template-columns: minmax(96px, 1fr) auto; }
+  .workouts-did .num { text-align: right; max-width: 170px; }
+  .workout-form-exercise { grid-template-columns: minmax(0, 1fr); padding: 14px; }
 }
+@media (max-width: 389px) { .workout-form-exercise .seg { width: 100% !important; } }

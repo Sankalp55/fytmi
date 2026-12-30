@@ -197,10 +197,10 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
   } },
   kept && h('div', { class: 'workout-form-gone' }, h('span', {}, 'You didn’t save this workout last time. Go on from here.'),
     h('button', { type: 'button', class: 'btn', onclick: () => { touched = false; waiting.pop(); d.close(); workoutDialog({ today, date, exercises: known, names, fresh: true }); } }, 'Start a new one')),
-  h('div', { class: 'workout-form-top' }, field('Name', { name: 'name', value: first.name, maxlength: 80, list: `wx${group}-names`, placeholder: 'Push day', enterkeyhint: 'next' }), field('Date', { name: 'date', type: 'date', value: first.date, max: today })),
+  h('div', { class: 'fields rows' }, field('Name', { name: 'name', value: first.name, maxlength: 80, list: `wx${group}-names`, placeholder: 'Push day', enterkeyhint: 'next' }), field('Date', { name: 'date', type: 'date', value: first.date, max: today })),
   h('div', { class: 'stack' }, box, h('div', {}, addExercise)),
   // You only know these when you finish, so they come after the exercises.
-  h('div', { class: 'fields workout-form-end' },
+  h('div', { class: 'fields rows' },
     field('How long', { name: 'minutes', type: 'number', unit: 'min', min: 1, value: first.minutes }),
     field('How hard it felt', { name: 'effort', options: EFFORT, value: first.effort == null ? '' : String(first.effort) })),
   field('Note', { name: 'note', multiline: true, rows: 2, maxlength: 500, value: first.note }),
@@ -209,12 +209,13 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
   draw();
 
   const stop = (message, el) => { el?.focus(); throw new Error(message); };
-  const d = formDialog(workout ? 'Change workout' : 'Add workout', content, {
+  const d = formDialog(workout ? 'Edit workout' : 'Add workout', content, {
     wide: true,
     submit: async (v, form) => {
       if (!v.name) stop('Give the workout a name, like “Push day”.', form.elements.name);
       if (!v.date) stop('Pick the day you did it.', form.elements.date);
       if (v.date > today) stop('That day is still to come. Pick today or an earlier day.', form.elements.date);
+      if (v.minutes != null && v.minutes < 1) stop('How long needs to be 1 minute or more.', form.elements.minutes);
       const done = [];
       list.forEach((ex, i) => {
         if (ex.removed) return;

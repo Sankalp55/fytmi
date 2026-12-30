@@ -1,9 +1,10 @@
 // Frame, navigation and live updates. Each screen is a file in views/ with title, load(ctx) and render(data, ctx).
-import { h, api, logo, setUnits, setLog, toast, youSaved } from './lib/ui.js';
+import { h, api, icon, logo, logOut, setAccount, setUnits, setLog, toast, youSaved } from './lib/ui.js';
 import { createAgent } from './agent.js';
 import { snapshot, setMoment, enter, settle, hold, holdLeft, moveMarker } from './lib/motion.js';
 import { pullUps } from './lib/lifter.js';
 import { startEffects } from './lib/effects.js';
+import { lens } from './lib/glass.js';
 import today from './views/today.js';
 import workouts from './views/workouts.js';
 import food from './views/food.js';
@@ -13,13 +14,20 @@ import progress from './views/progress.js';
 import goal from './views/goal.js';
 
 const VIEWS = { '/': today, '/workouts': workouts, '/food': food, '/body': body, '/photos': photos, '/progress': progress, '/goal': goal };
-const NAV = [['/', 'Today'], ['/workouts', 'Workouts'], ['/food', 'Food'], ['/body', 'Body'], ['/photos', 'Photos'], ['/progress', 'Progress'], ['/goal', 'Goal and me']];
+const NAV = [['/', 'Today', 'today'], ['/workouts', 'Workouts', 'workouts'], ['/food', 'Food', 'food'], ['/body', 'Body', 'body'], ['/photos', 'Photos', 'photos'], ['/progress', 'Progress', 'progress'], ['/goal', 'Goal and me', 'me']];
+/** The bar on a phone has room for five. Photos is one step past Body there, and Goal and me is behind your initials at the top right. */
+const WIDE = { '/photos': '/body', '/goal': null };
 
 const main = h('main', { id: 'main', class: 'main', tabindex: -1 });
 const banner = h('div', { class: 'banner-slot' });
-const links = NAV.map(([href, name]) => h('li', {}, h('a', { href }, name)));
+const links = NAV.map(([href, name, picture]) => h('li', { class: href in WIDE && 'only-wide' }, h('a', { href }, icon(picture), h('span', {}, name))));
 const marker = h('li', { class: 'nav-marker', role: 'presentation' });
+const who = h('span', { class: 'nav-who' });
+const faces = [0, 1].map(() => h('span', { class: 'avatar', 'aria-hidden': 'true' }));
+const me = h('a', { class: 'me', href: '/goal', 'aria-label': 'Goal and me' }, faces[1]);
+let cameFrom = '/'; // where the round button at the top right goes back to from Goal and me
 const agent = createAgent({ changed: () => refresh({ ifNew: true }) });
+lens(agent.opener);
 let state = null;
 let job = 0;
 let drawn = ''; // what the screen shows now
@@ -29,8 +37,24 @@ let shown = null; // and which screen
 const ctx = (fresh) => ({ state, fresh, params: new URLSearchParams(location.search), go, refresh, ask: agent.ask, tell: state.agent.available ? agent.tell : null });
 
 function go(to, { replace } = {}) {
-  history[replace ? 'replaceState' : 'pushState'](null, '', to);
+  history[replace ? 'replaceState' : 'pushState']({ from: cameFrom }, '', to);
   return show({ fresh: true, move: !replace });
+}
+
+/** "Mira Shah" is MS. */
+const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase();
+
+/** The menu item to light up: on a phone the bar doesn't have all of them. */
+function light(spot) {
+  let at = spot;
+  if (!links[at].offsetWidth) at = NAV.findIndex(([href]) => href === WIDE[NAV[spot][0]]);
+  links.forEach((li, i) => {
+    const a = li.firstChild;
+    a.classList.toggle('on', i === at);
+    if (i === at) a.setAttribute('aria-current', at === spot ? 'page' : 'true'); else a.removeAttribute('aria-current');
+  });
+  marker.hidden = at < 0;
+  if (at >= 0) moveMarker(marker, links[at].firstChild);
 }
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex="0"], summary';
@@ -56,6 +80,10 @@ async function show({ fresh = false, move = false, ifNew = false } = {}) {
       agent.load({ again: true }).catch(() => {}); // each Undo belongs to the log it was drawn for
     }
     state = next;
+    setAccount(state.account.id);
+    who.textContent = state.account.name || state.account.email;
+    who.title = state.account.email;
+    for (const f of faces) f.textContent = initials(state.account.name || state.account.email);
     setLog(state.mode);
     setUnits(state.profile.units);
     // Until there is a goal, Today is the setup screen.
@@ -83,17 +111,23 @@ async function show({ fresh = false, move = false, ifNew = false } = {}) {
     if (was) { const all = inEntry(was.entry); (was.name && nameOf(all[was.at]) !== was.name && all.find((el) => nameOf(el) === was.name) || all[was.at] || main).focus({ preventScroll: true }); }
     requestAnimationFrame(() => { main.style.minHeight = ''; });
     document.title = `${view.title}, Fytmi`;
-    links.forEach((li, i) => { const a = li.firstChild; if (NAV[i][0] === path) { a.setAttribute('aria-current', 'page'); if (fresh) a.scrollIntoView({ block: 'nearest', inline: 'center' }); } else a.removeAttribute('aria-current'); });
-    banner.replaceChildren(...(state.mode === 'example' ? [h('div', { class: 'banner' }, h('span', {}, 'You’re looking at example data for a made-up person.'), h('button', { class: 'btn main-action', onclick: async () => { try { await api('POST', '/api/mode', { mode: 'mine' }); go('/'); } catch (e) { toast(e.message); } } }, 'Go to my own log'))] : []));
+    const inside = path === '/goal';
+    cameFrom = inside ? history.state?.from ?? cameFrom : path + location.search; // kept with the page, so it is still there after a reload
+    me.href = inside ? cameFrom : '/goal';
+    me.setAttribute('aria-label', inside ? 'Close' : 'Goal and me');
+    me.replaceChildren(inside ? icon('close') : faces[1]);
+    banner.replaceChildren(...(state.mode === 'example' ? [h('div', { class: 'banner' }, h('span', {}, 'Example data for a made-up person.'), h('button', { type: 'button', class: 'btn', onclick: async () => { try { await api('POST', '/api/mode', { mode: 'mine' }); go('/'); } catch (e) { toast(e.message); } } }, 'Go to my own log'))] : []));
     if (move) { main.focus({ preventScroll: true }); scrollTo(0, 0); }
     dress(() => {
-      moveMarker(marker, links[spot].firstChild);
+      light(spot);
       if (opened) enter(main, { way: spot < (place ?? -1) ? -1 : 1 }); else settle(main, before, { news: !fresh });
     });
     hold(opened ? 900 : 700, 'agent'); // what the agent does next waits until this has played
     place = spot;
+    document.body.style.setProperty('--screen', spot); // the wall behind the glass moves on a little
   } catch (e) {
     if (mine !== job) return;
+    if (e.out) { drawn = ''; return; } // it says so itself, and what you typed stays
     if (fresh || !main.children.length) { drawn = ''; main.replaceChildren(h('div', { class: 'view' }, h('h1', {}, 'This page didn’t load'), h('p', {}, e.message), h('div', {}, h('button', { class: 'btn', onclick: () => show({ fresh: true }) }, 'Try again')))); }
     else toast(e.message);
   }
@@ -111,12 +145,13 @@ function refresh({ ifNew = false } = {}) {
 }
 
 document.getElementById('app').append(
-  h('nav', { class: 'nav', 'aria-label': 'Main' }, h('a', { class: 'brand', href: '/', 'aria-label': 'Fytmi' }, logo()), h('ul', { class: 'marked' }, marker, links)),
-  h('div', { style: { 'min-width': 0 } }, main), agent.panel, agent.opener);
+  lens(h('nav', { class: 'nav', 'aria-label': 'Main' }, h('a', { class: 'brand', href: '/', 'aria-label': 'Fytmi' }, logo()), h('ul', { class: 'marked' }, marker, links),
+    h('div', { class: 'nav-account' }, faces[0], who, h('button', { type: 'button', onclick: () => logOut().catch((e) => toast(e.message)) }, 'Log out')))),
+  h('div', { class: 'page' }, main, me), agent.panel, agent.opener);
 main.before(banner);
 
 // The menu changes shape with the window, and the marker goes with it.
-new ResizeObserver(() => { const a = links[place]?.firstChild; if (a) { delete marker.dataset.set; moveMarker(marker, a); } }).observe(marker.parentElement);
+new ResizeObserver(() => { if (place != null) { delete marker.dataset.set; light(place); } }).observe(marker.parentElement);
 const brand = document.querySelector('.brand .logo');
 setTimeout(() => pullUps(brand, 2), 250);
 brand.parentElement.addEventListener('pointerenter', () => pullUps(brand));
@@ -127,7 +162,9 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   go(a.getAttribute('href'));
 });
+addEventListener('scroll', () => main.classList.toggle('scrolled', scrollY > 10), { passive: true }); // the bar at the top covers what goes by under it
 addEventListener('popstate', () => show({ fresh: true }));
+addEventListener('pageshow', (e) => { if (e.persisted) show({ ifNew: true }); }); // back to a page the browser kept, maybe from before you logged out
 
 /* Live updates. Only the tab you are looking at listens: a browser allows six open connections, so six listening tabs would block all of them. */
 let events = null;
@@ -137,12 +174,14 @@ function listen() {
   events?.close();
   events = null;
   if (document.hidden) { dropped = true; return; }
-  events = new EventSource('/api/events');
+  const stream = events = new EventSource('/api/events');
   events.onmessage = () => update({ ifNew: true }); // often it's what this page saved itself, and drawing that again would cut off the numbers that are rolling
-  events.onerror = () => { dropped = true; };
+  // Closed for good means it was refused: you logged out somewhere else. Asking for the screen again finds out.
+  events.onerror = () => { dropped = true; if (stream.readyState === EventSource.CLOSED && stream === events) show({ ifNew: true }); };
   events.onopen = () => { if (dropped) { dropped = false; update({ ifNew: true }); } };
 }
 document.addEventListener('visibilitychange', listen);
+addEventListener('logged-in', () => { listen(); refresh(); }); // again, after being logged out in the middle of typing
 listen();
 
 startEffects();
