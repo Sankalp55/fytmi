@@ -2,7 +2,7 @@
 import { h, api, toast, icon, number, unit, addDays, dateLong, dateFull, dateShort, weekdayShort } from '../lib/ui.js';
 import { barChart, meterRow } from '../lib/charts.js';
 import { mealDialog } from '../lib/forms.js';
-import { slotName, slotNow, foodWords } from '../lib/words.js';
+import { slotName, slotNow, foodWords, proteinLeft } from '../lib/words.js';
 
 const SLOTS = Object.keys(slotName);
 const FIRST_DAY = '2000-01-01';
@@ -60,9 +60,9 @@ function dayPicker(date, ctx) {
 }
 
 /** Eaten against target, filled in yellow. Past the target, a mark shows where it was. */
-function calorieBar(eaten, target) {
+function eatenBar(name, eaten, target, text) {
   const over = eaten > target;
-  return h('div', { class: 'food-bar', role: 'meter', 'aria-label': 'Calories', 'aria-valuenow': eaten, 'aria-valuemin': 0, 'aria-valuemax': Math.max(eaten, target), 'aria-valuetext': `${number(eaten)} of ${kcalText(target)}` },
+  return h('div', { class: 'food-bar', role: 'meter', 'aria-label': name, 'aria-valuenow': eaten, 'aria-valuemin': 0, 'aria-valuemax': Math.max(eaten, target), 'aria-valuetext': `${number(eaten)} of ${text(target)}` },
     h('i', { style: { width: `${over ? 100 : (eaten / target) * 100}%` } }), over && h('b', { style: { left: `${(target / eaten) * 100}%` } }));
 }
 
@@ -72,13 +72,20 @@ function calories(day, ctx) {
   const gap = target - eaten;
   const isToday = day.date === ctx.state.today;
   const [amount, rest] = !isToday && !day.meals.length ? ['', 'Nothing logged'] : gap === 0 ? ['Right on target', ''] : gap < 0 ? [kcalText(-gap), 'over target'] : [kcalText(gap), isToday ? 'left' : 'under target'];
-  return h('section', { class: 'card is-food' }, h('h2', { class: 'tag' }, 'Calories'),
+  const protein = Math.round(day.totals.protein);
+  const need = day.targets?.protein;
+  const [short, about] = need ? proteinLeft(protein, need, !isToday) : [];
+  return h('section', { class: 'card is-food' }, h('h2', { class: 'tag' }, 'Calories and protein'),
     h('div', { class: 'food-sum' },
       h('div', {}, h('span', { class: 'huge' }, number(eaten)), ' ', h('span', { class: 'unit' }, target ? `of ${kcalText(target)}` : 'kcal eaten')),
       target ? h('p', { class: 'food-left' }, amount && h('strong', {}, amount), rest && ` ${rest}`)
         : h('p', { class: 'prose' }, h('a', { class: 'link food-link', href: '/goal' }, day.targets ? 'Add your details' : 'Set a goal'), ' to see how much to eat each day.')),
-    target > 0 && calorieBar(eaten, target),
-    h('div', { class: 'stack food-macros' }, [['Protein', 'protein'], ['Carbs', 'carbs'], ['Fat', 'fat']].map(([name, k]) => meterRow(name, day.totals[k], day.targets?.[k]))));
+    target > 0 && eatenBar('Calories', eaten, target, kcalText),
+    h('div', { class: 'food-sum food-protein' },
+      h('div', {}, h('span', { class: 'big' }, number(protein)), ' ', h('span', { class: 'unit' }, need ? `of ${number(need)} g protein` : 'g protein eaten')),
+      need > 0 && h('p', { class: 'food-left' }, h('strong', {}, short), about && ` ${about}`)),
+    need > 0 && eatenBar('Protein', protein, need, (g) => `${number(g)} g`),
+    h('div', { class: 'stack food-macros' }, [['Carbs', 'carbs'], ['Fat', 'fat']].map(([name, k]) => meterRow(name, day.totals[k], day.targets?.[k]))));
 }
 
 function water(day) {
@@ -113,15 +120,11 @@ function eaten(day, before, foods, ctx) {
   const { today } = ctx.state;
   const { date } = day;
   const isToday = date === today;
-  const open = (options, words) => mealDialog({ today, date, ...options, ask: (text, picked) => ctx.ask(words(text, picked)) });
+  const open = (options, words) => mealDialog({ today, date, ...options, tell: ctx.tell && ((text, picked) => ctx.tell(words(text, picked))) });
   const add = (slot) => open({ slot, foods: [...foods.filter((f) => f.slot === slot), ...foods.filter((f) => f.slot !== slot)] },
-    (text, picked) => foodWords(text, { ...picked, date: picked.date || date }, today));
+    (text, picked) => foodWords(`I had ${text}`, picked, today));
   // Asking again about a food already here should change it, not add it a second time.
-  const change = (meal) => open({ meal }, (text) => {
-    const typed = text.replace(/^I had /, '').trim() || meal.name;
-    const which = `${meal.name} (${slotName[meal.slot].toLowerCase()}, ${dateFull(date)})`;
-    return typed === meal.name ? `Work out the numbers again for ${which}` : `Change ${which} to ${typed} and work out the numbers again`;
-  });
+  const change = (meal) => open({ meal }, (text, picked) => `Change ${meal.name} (${slotName[picked.slot].toLowerCase()}, ${dateFull(picked.date)}) to ${text} and work out the numbers again`);
   const nextSlot = () => (isToday ? slotNow() : SLOTS.find((s) => !day.meals.some((m) => m.slot === s)) ?? 'snack'); // when you press it: the page can be open for hours
   const fromName = isToday ? 'yesterday' : dateLong(addDays(date, -1));
 
@@ -131,7 +134,7 @@ function eaten(day, before, foods, ctx) {
       h('div', { class: 'row' },
         before.length > 0 && h('button', { type: 'button', class: 'btn', onclick: () => copyFood(before, date, fromName) }, isToday ? 'Copy yesterday’s food' : `Copy food from ${fromName}`),
         h('button', { type: 'button', class: 'btn main-action', onclick: () => add(nextSlot()) }, 'Add food'))),
-    !day.meals.length && h('p', { class: 'empty' }, 'Nothing here yet. Add what you ate, or tell the agent and it saves it for you.'),
+    !day.meals.length && h('p', { class: 'empty' }, 'Nothing here yet. Say what you ate, and the agent works out the calories and protein.'),
     h('div', { class: 'food-log' }, SLOTS.map((slot) => {
       const list = day.meals.filter((m) => m.slot === slot);
       const sum = (k) => list.reduce((t, m) => t + m[k], 0);

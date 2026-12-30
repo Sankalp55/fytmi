@@ -288,6 +288,20 @@ describe('food and water', () => {
     s.editMeal(id, { date: null });
     assert.deepEqual(s.meals(ago(3)), [{ id, date: ago(3), slot: 'lunch', name: 'Rajma, rice', kcal: 700, protein: 26, carbs: 98, fat: 11, estimated: 1 }]);
   });
+  test('each food saved says how the day stands against what you need', () => {
+    assert.deepEqual(s.logMeal(MEAL).day_so_far, { date: TODAY, protein_eaten_g: 26, protein_needed_g: null, protein_left_g: null, kcal_eaten: 610, kcal_needed: null, kcal_left: null });
+    ready();
+    const need = s.setGoal(LOSE).goal;
+    const second = s.logMeal(MEAL);
+    assert.deepEqual([second.day_so_far.protein_eaten_g, second.day_so_far.protein_needed_g, second.day_so_far.protein_left_g], [52, need.protein, need.protein - 52]);
+    assert.equal(s.editMeal(second.id, { protein: 900 }).day_so_far.protein_left_g, 0, 'never less than nothing to go');
+    assert.equal(s.logMeal({ ...MEAL, date: ago(1) }).day_so_far.protein_eaten_g, 26, 'counts the day the food was on');
+  });
+  test('a food eaten before remembers that its numbers were an estimate', () => {
+    s.logMeal(MEAL);
+    s.logMeal({ ...MEAL, name: 'Protein bar', estimated: false });
+    assert.deepEqual(s.recentFoods().map((f) => [f.name, f.estimated]).sort(), [['Protein bar', 0], ['Rajma, rice', 1]]);
+  });
   test('water adds up and never goes under zero', () => {
     s.addWater({ ml: 500 });
     assert.equal(s.addWater({ ml: 250 }).ml, 750);

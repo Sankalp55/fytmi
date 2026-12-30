@@ -174,10 +174,13 @@ export function weekBar(week, today, pick) {
     h('div', { class: 'key' }, h('span', { class: 'tag is-body' }, 'Weighed'), h('span', { class: 'tag is-food' }, 'Ate within 10% of target'), h('span', { class: 'tag is-training' }, 'Trained')));
 }
 
-/** "Protein ▓▓▓░░ 96 / 150 g". The parent sets the colour with is-food, is-body or is-training. */
+/** A bar filled as far as the target is met. The parent sets the colour with is-food, is-body or is-training. */
+export const meter = (name, value, target, suffix = 'g') => h('span', { class: 'meter', role: 'meter', 'aria-label': name, 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': target, 'aria-valuetext': `${Math.round(value)} of ${target} ${suffix}` }, h('i', { style: { '--v': (value / target).toFixed(3) } }));
+
+/** "Carbs ▓▓▓░░ 96 / 150 g" */
 export function meterRow(name, value, target, suffix = 'g') {
   const v = Math.round(value);
   return h('div', { class: 'macro' }, h('span', {}, name),
-    target ? h('span', { class: 'meter', role: 'meter', 'aria-label': name, 'aria-valuenow': v, 'aria-valuemin': 0, 'aria-valuemax': target, 'aria-valuetext': `${v} of ${target} ${suffix}` }, h('i', { style: { '--v': (value / target).toFixed(3) } })) : h('span', {}),
+    target ? meter(name, value, target, suffix) : h('span', {}),
     h('span', { class: 'num' }, target ? `${v} / ${target} ${suffix}` : `${v} ${suffix}`));
 }

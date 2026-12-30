@@ -103,6 +103,14 @@ describe('saving', () => {
     const { exported, ...left } = store.exportAll();
     assert.ok(Object.values(left).filter(Array.isArray).every((l) => l.length === 0));
   });
+  test('food: every answer tells the agent the protein so far, also after a delete', async () => {
+    const egg = { slot: 'breakfast', name: '3 eggs', kcal: 230, protein: 19, carbs: 2, fat: 16, estimated: true };
+    const first = await mcp.use('log_meal', egg);
+    assert.equal((await mcp.use('log_meal', { ...egg, name: 'Whey', protein: 24 })).day_so_far.protein_eaten_g, 43);
+    assert.equal((await mcp.use('edit_meal', { id: first.id, protein: 20 })).day_so_far.protein_eaten_g, 44);
+    assert.equal((await mcp.use('delete_entry', { kind: 'meal', id: first.id })).day_so_far.protein_eaten_g, 24);
+    await mcp.fails('delete_entry', { kind: 'meal', id: 999 });
+  });
   test('pounds become kilograms', async () => {
     await mcp.use('log_weight', { lb: 180 });
     assert.equal(store.weights()[0].kg, 81.65);

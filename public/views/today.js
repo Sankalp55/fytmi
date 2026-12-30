@@ -1,5 +1,5 @@
 import { h, api, weight, weightNumber, unit, dateLong, daysBetween, number } from '../lib/ui.js';
-import { barbell, sparkline, weekBar, meterRow } from '../lib/charts.js';
+import { barbell, sparkline, weekBar, meter, meterRow } from '../lib/charts.js';
 import { goalWords, goalNumber, goalEnds, slotName, foodWords } from '../lib/words.js';
 import { weightDialog, mealDialog, setsText } from '../lib/forms.js';
 import { workoutDialog } from '../lib/workout-form.js';
@@ -41,9 +41,11 @@ export default {
           h('button', { class: 'btn', style: { 'margin-top': 'auto' }, onclick: () => weightDialog({ today, kg: day.weight?.kg, last: last?.kg }) }, day.weight ? 'Change weight' : 'Add weight')),
         h('section', { class: 'card is-food' }, h('h2', { class: 'tag' }, 'Food'),
           h('div', {}, h('span', { class: 'big' }, number(left == null ? day.totals.kcal : Math.abs(left))), ' ', left == null ? 'kcal eaten' : left >= 0 ? `kcal left of ${number(day.targets.kcal)}` : `kcal over ${number(day.targets.kcal)}`),
-          h('div', { class: 'stack', style: { gap: '10px' } }, meterRow('Protein', day.totals.protein, day.targets?.protein), meterRow('Carbs', day.totals.carbs, day.targets?.carbs), meterRow('Fat', day.totals.fat, day.targets?.fat)),
+          h('div', { class: 'stack-s' }, h('div', {}, h('span', { class: 'big' }, number(day.totals.protein)), ' ', day.targets?.protein ? `of ${number(day.targets.protein)} g protein` : 'g protein eaten'),
+            day.targets?.protein > 0 && meter('Protein', day.totals.protein, day.targets.protein)),
+          h('div', { class: 'stack', style: { gap: '10px' } }, meterRow('Carbs', day.totals.carbs, day.targets?.carbs), meterRow('Fat', day.totals.fat, day.targets?.fat)),
           day.meals.length > 0 && h('p', { class: 'muted' }, [...new Set(day.meals.map((m) => slotName[m.slot]))].join(', ')),
-          h('button', { class: 'btn', style: { 'margin-top': 'auto' }, onclick: () => mealDialog({ today, foods, ask: (text, picked) => ctx.ask(foodWords(text, picked, today)) }) }, 'Add food')),
+          h('button', { class: 'btn', style: { 'margin-top': 'auto' }, onclick: () => mealDialog({ today, foods, tell: ctx.tell && ((text, picked) => ctx.tell(foodWords(`I had ${text}`, picked, today))) }) }, 'Add food')),
         h('section', { class: 'card is-training' }, h('h2', { class: 'tag' }, 'Training'),
           day.workouts.length
             ? day.workouts.map((w) => h('div', { class: 'stack-s' }, h('div', { class: 'big' }, w.name), w.exercises.slice(0, 5).map((e) => h('div', { class: 'pair' }, h('span', {}, e.name), h('span', { class: 'muted num' }, setsText(e.sets))))))

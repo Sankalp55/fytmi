@@ -1,6 +1,6 @@
 // The small add and edit dialogs that more than one screen uses.
-import { h, api, field, choices, formDialog, unit, toUser, fromUser, weightNumber, values, dateShort, dateFull } from './ui.js';
-import { slotNow, slotName } from './words.js';
+import { h, api, field, choices, formDialog, unit, toUser, fromUser, weightNumber, number, dateShort, dateFull } from './ui.js';
+import { slotNow, slotName, proteinWords } from './words.js';
 
 const dateField = (value, today) => field('Date', { name: 'date', type: 'date', value, max: today });
 
@@ -36,28 +36,48 @@ export function measureDialog({ today, date = today, row }) {
   });
 }
 
-/** Add or change food. `foods` are things eaten before, offered as one-tap fills. */
-export function mealDialog({ today, date = today, slot = slotNow(), meal, foods = [], ask }) {
-  const set = (form, f) => { for (const k of ['name', 'kcal', 'protein', 'carbs', 'fat']) form.elements[k].value = f[k] ?? ''; };
-  const d = formDialog(meal ? 'Change food' : 'Add food', [
+const MACROS = [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']];
+const numbersText = (f) => [`${number(f.kcal)} kcal`, ...MACROS.map(([k, n]) => `${number(f[k])} g ${n.toLowerCase()}`)].join(', ');
+/**
+ * Add or change food. You type what it was and the agent works out the numbers.
+ * `foods` are things eaten before: their numbers are known, so they are saved as they are.
+ * `tell(what, {slot, date})` sends it to the agent. Without it (no Claude on this Mac) you type the numbers yourself.
+ */
+export function mealDialog({ today, date = today, slot = slotNow(), meal, foods = [], tell }) {
+  let known = meal ?? null; // the food these numbers belong to
+  const what = field('What did you eat?', { name: 'name', value: meal?.name, placeholder: '2 rotis, a bowl of dal and curd', maxlength: 500, oninput: () => show() });
+  const box = what.querySelector('input');
+  const numbers = h('div', { class: 'fields', hidden: Boolean(tell) }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: meal?.kcal }), MACROS.map(([k, n]) => field(n, { name: k, type: 'number', unit: 'g', value: meal?.[k] })));
+  const about = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const own = tell && h('div', {}, h('button', { type: 'button', class: 'link', onclick: () => { numbers.hidden = false; own.hidden = true; show(); numbers.querySelector('input').focus(); } }, 'Type the numbers yourself'));
+  const same = () => known && box.value.trim() === known.name;
+  const show = () => { about.hidden = !numbers.hidden; about.textContent = same() ? numbersText(known) : 'The agent works out the calories and protein.'; };
+  const fill = (f) => { known = f; box.value = f.name; for (const k of ['kcal', 'protein', 'carbs', 'fat']) numbers.querySelector(`[name=${k}]`).value = f[k] ?? ''; show(); };
+  show();
+  return formDialog(meal ? 'Change food' : 'Add food', [
+    what, about, numbers,
+    !meal && foods.length > 0 && h('div', { class: 'stack-s' }, h('h3', {}, 'Eaten before'), h('div', { class: 'choices' }, foods.slice(0, 6).map((f) => h('button', { type: 'button', class: 'btn quiet', style: { background: 'var(--chalk)', 'white-space': 'normal', 'text-align': 'left' }, onclick: () => fill(f) }, f.name)))),
     choices('Meal', 'slot', Object.entries(slotName), meal?.slot ?? slot),
-    !meal && foods.length > 0 && h('div', { class: 'stack-s' }, h('h3', {}, 'Eaten before'), h('div', { class: 'choices' }, foods.slice(0, 6).map((f) => h('button', { type: 'button', class: 'btn quiet', style: { background: 'var(--chalk)', 'white-space': 'normal', 'text-align': 'left' }, onclick: (e) => set(e.target.closest('form'), f) }, f.name)))),
-    field('What was it?', { name: 'name', value: meal?.name, placeholder: '2 rotis with dal', maxlength: 200 }),
-    h('div', { class: 'fields' }, field('Calories', { name: 'kcal', type: 'number', unit: 'kcal', value: meal?.kcal }), ...[['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']].map(([k, n]) => field(n, { name: k, type: 'number', unit: 'g', value: meal?.[k] }))),
-    ask && h('p', { class: 'muted small' }, 'Don’t know the numbers? ', h('button', { type: 'button', class: 'link', onclick: (e) => { const v = e.target.closest('form').elements.name.value.trim(); d.close(); ask(v ? `I had ${v}` : 'I had ', { slot: values(e.target.closest('form')).slot, date: e.target.closest('form').elements.date.value }); } }, 'Ask the agent to work them out')),
-    dateField(meal?.date ?? date, today)], {
-    submit: (v) => {
+    dateField(meal?.date ?? date, today), own], {
+    submit: async (v) => {
       if (!v.name) throw new Error('Type what you ate.');
-      if (v.kcal == null) throw new Error('Add the calories, or ask the agent to work them out.');
       if (!v.date) throw new Error('Pick the day.');
-      const body = { ...v, protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0 };
-      // Still an estimate if only the name, meal or day changed.
-      body.estimated = Boolean(meal?.estimated && ['kcal', 'protein', 'carbs', 'fat'].every((k) => body[k] === meal[k]));
-      return meal ? api('PATCH', `/api/meals/${meal.id}`, body) : api('POST', '/api/meals', body);
+      const typed = !numbers.hidden;
+      if (typed && v.kcal == null) throw new Error('Type the calories.');
+      if (!typed && !same()) {
+        if (meal && (v.slot !== meal.slot || v.date !== meal.date)) await api('PATCH', `/api/meals/${meal.id}`, { slot: v.slot, date: v.date });
+        tell(v.name, v);
+        return null;
+      }
+      const from = typed ? v : known;
+      const body = { slot: v.slot, date: v.date, name: v.name, kcal: from.kcal, protein: from.protein ?? 0, carbs: from.carbs ?? 0, fat: from.fat ?? 0 };
+      // Still an estimate if these are the numbers the agent worked out.
+      body.estimated = Boolean(known?.estimated && ['kcal', 'protein', 'carbs', 'fat'].every((k) => body[k] === known[k]));
+      const r = await (meal ? api('PATCH', `/api/meals/${meal.id}`, body) : api('POST', '/api/meals', body));
+      return { ...r, label: `${r.label}. ${proteinWords(r.day_so_far, today)}` };
     },
     remove: meal && (() => api('DELETE', `/api/meals/${meal.id}`)),
   });
-  return d;
 }
 
 /** "3 × 8 at 70 kg", "8, 8, 7 at 70 kg", "5.2 km in 31 min" */

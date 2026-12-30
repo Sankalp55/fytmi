@@ -46,6 +46,10 @@ export const goalTitle = (g) => ({ lose: 'Lose weight', gain: 'Build muscle', st
 
 export const slotName = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
 export const slotNow = () => { const x = new Date().getHours(); return x < 11 ? 'breakfast' : x < 16 ? 'lunch' : x < 18 ? 'snack' : x < 23 ? 'dinner' : 'snack'; };
+/** "Protein today: 78 of 150 g", or without a target what was eaten. `d` is day_so_far from the server. */
+export const proteinWords = (d, today) => `Protein ${d.date === today ? 'today' : `on ${dateShort(d.date, today)}`}: ${number(d.protein_eaten_g)}${d.protein_needed_g ? ` of ${number(d.protein_needed_g)}` : ''} g`;
+/** "98 g to go", "Target reached", or for a day that is over "98 g short". */
+export const proteinLeft = (eaten, target, over) => { const left = Math.round(target) - Math.round(eaten); return left <= 0 ? ['Target reached', ''] : [`${number(left)} g`, over ? 'short' : 'to go']; };
 /** What to tell the agent about food that has no numbers yet. */
 export const foodWords = (text, { slot, date }, today) => `${!date || date === today ? '' : `On ${dateFull(date)}, `}${text}${text.trim() === 'I had' ? '' : ` for ${slot === 'snack' ? 'a snack' : slot}`}`;
 export const isYesterday = (d, today) => d === addDays(today, -1);

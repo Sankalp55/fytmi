@@ -20,7 +20,7 @@ let state = null;
 let job = 0;
 let drawn = ''; // what the screen shows now
 
-const ctx = (fresh) => ({ state, fresh, params: new URLSearchParams(location.search), go, refresh, ask: agent.ask });
+const ctx = (fresh) => ({ state, fresh, params: new URLSearchParams(location.search), go, refresh, ask: agent.ask, tell: state.agent.available ? agent.tell : null });
 
 function go(to, { replace } = {}) {
   history[replace ? 'replaceState' : 'pushState'](null, '', to);

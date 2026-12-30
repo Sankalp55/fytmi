@@ -26,6 +26,8 @@ Write to it in the dark panel on any screen, or in Terminal:
 ./fit
 ```
 
+Say what you ate in plain words. It works out the calories, protein, carbs and fat, and tells you how much protein you've had that day against how much you need. These are estimates; tap a food to change its numbers.
+
 Both share the same log, memory and conversation. It runs on the Claude CLI already signed in on this Mac and uses that account's limits. It can only use the actions in `lib/mcp.mjs`: it can't open your files, run commands or browse the web.
 
 If it says Claude isn't signed in, run `claude` in Terminal once and sign in.

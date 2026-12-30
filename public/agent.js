@@ -2,7 +2,7 @@
 import { h, api, headers, logName, icon, iconButton, undo, toast, confirmDialog } from './lib/ui.js';
 import { preparePhoto, savePhoto } from './lib/photo.js';
 
-const EXAMPLES = ['weighed 81 this morning, breakfast was 3 eggs and toast', 'bench 3x8 at 70 kg, then a 20 minute run', 'I want to lose 5 kg by June, what should I eat?'];
+const EXAMPLES = ['had 3 eggs and 2 slices of toast for breakfast', 'bench 3x8 at 70 kg, then a 20 minute run', 'I want to lose 5 kg by June, what should I eat?'];
 
 /** Plain text with "- " lists. Nothing is treated as HTML. */
 function prose(text) {
@@ -44,7 +44,7 @@ export function createAgent({ changed }) {
   const small = matchMedia('(max-width: 760px)');
   const cover = () => { const on = small.matches && panel.classList.contains('open'); for (const el of [document.querySelector('.skip'), ...panel.parentElement.children]) if (el !== panel) el.inert = on; };
   small.addEventListener('change', cover);
-  function open() { panel.classList.add('open'); cover(); opener.setAttribute('aria-expanded', 'true'); setTimeout(() => input.focus(), 60); bottom(); }
+  function open(focus = input) { panel.classList.add('open'); cover(); opener.setAttribute('aria-expanded', 'true'); setTimeout(() => focus.focus({ preventScroll: true }), 60); bottom(); }
   function close() { if (!panel.classList.contains('open')) return; panel.classList.remove('open'); cover(); opener.setAttribute('aria-expanded', 'false'); opener.focus(); }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && !document.querySelector('dialog[open]')) close(); });
 
@@ -100,19 +100,25 @@ export function createAgent({ changed }) {
     attach.disabled = on;
   }
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (busy) { api('POST', '/api/chat/stop').catch(() => {}); return; }
     const text = input.value.trim();
     if (!text && !photo) { input.focus(); return; }
+    say(text, { typed: true });
+  });
+  /** One message and its answer. `typed` is what was in the box; otherwise the box and its photo are left alone. */
+  async function say(text, { typed = false } = {}) {
     setBusy(true);
-    const sent = photo;
+    const sent = typed ? photo : null;
     let photoId = null;
     try { if (sent) photoId = (await savePhoto(sent, { kind: 'chat' })).id; } catch (err) { setBusy(false); toast(err.message); return; }
-    input.value = '';
-    grow();
-    photo = null;
-    setPhoto(null);
+    if (typed) {
+      input.value = '';
+      grow();
+      photo = null;
+      setPhoto(null);
+    }
     messages.push({ role: 'user', text: text || 'Sent a photo', photo_id: photoId });
     const saves = h('div', { class: 'stack-s' });
     const words = h('div', { class: 'stack-s' });
@@ -159,7 +165,13 @@ export function createAgent({ changed }) {
       draw();
       changed();
     }
-  });
+  }
+  /** Sends something a form has asked you for, such as what you ate. */
+  function tell(text) {
+    if (busy) throw new Error('The agent is still answering. Try again in a moment.');
+    if (getComputedStyle(opener).display !== 'none') open(log);
+    say(text);
+  }
 
   /** Puts text in the box for you to finish or send. What you were writing stays. */
   function ask(text) {
@@ -169,5 +181,5 @@ export function createAgent({ changed }) {
     grow();
     input.focus();
   }
-  return { panel, opener, load, open, ask };
+  return { panel, opener, load, open, ask, tell };
 }
