@@ -228,8 +228,6 @@ td.r, th.r { text-align: right; }
   dialog, dialog.wide { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
 }
 @keyframes blink { to { opacity: 0; } }
-@keyframes load { from { transform: translateX(60px); opacity: 0; } }
-.barbell.fresh .plate.loaded { animation: load .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i) * 70ms); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .reply p { white-space: pre-line; }
 .goal-now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px 32px; }

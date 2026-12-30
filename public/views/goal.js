@@ -1,8 +1,11 @@
 // Goal and me. Until there is a goal this is also the first screen: it asks what you want and works out your food for each day.
-import { h, api, addDays, choices, dateFull, dateShort, field, formDialog, fromUser, iconButton, number, readNumber as parse, toast, unit, weightNumber } from '../lib/ui.js';
+import { h, api, addDays, choices, dateFull, dateShort, field, formDialog, fromUser, icon, iconButton, number, readNumber as parse, toast, unit, weightNumber } from '../lib/ui.js';
 import { barbell } from '../lib/charts.js';
 import { weightDialog } from '../lib/forms.js';
 import { goalEnds, goalTitle, goalWords } from '../lib/words.js';
+import { EASE, after, chalk, hold, holdLeft, moment, play, roll, still, thud } from '../lib/motion.js';
+import { pullUps } from '../lib/lifter.js';
+import { lean } from './photos.js';
 
 const KINDS = [['lose', 'Lose weight', 'Get down to a target weight'], ['gain', 'Build muscle', 'Get up to a target weight'], ['strength', 'Get stronger', 'Lift more on one exercise'], ['maintain', 'Keep training', 'Train a set number of times a week']];
 const SEXES = [['male', 'Male'], ['female', 'Female'], ['other', 'Prefer not to say']];
@@ -118,6 +121,39 @@ class Draft {
 const knownFrom = ({ profile, today }, { weights, lifts }) => ({ ...profile, today, lifts, workouts_per_week: 3, current_kg: weights.at(-1)?.kg ?? null, weighedToday: weights.at(-1)?.date === today });
 const say = (p) => p.wrong ?? `Add your ${p.missing}.`;
 
+/* ---- how things come in ---- */
+const land = (el, delay = 0) => play(el, [{ transform: 'translateY(26px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none' }], { ms: 480, delay, ease: EASE.land });
+/** Lets things land one after the other, in the order you read them. */
+const landInSteps = (els) => els.map((el) => [el, el.getBoundingClientRect().top]).sort((a, b) => a[1] - b[1]).forEach(([el], i) => land(el, 90 + Math.min(i, 9) * 45));
+
+/** Takes away the marker that slides from one choice to the next. */
+function endSlide(box) {
+  box.classList.remove('sliding', 'steady');
+  box.querySelector('.choice-marker')?.remove();
+}
+
+/** Makes the black of a card you choose spread from the place you pressed, or from its middle. */
+function spread(card, press) {
+  const face = card.querySelector('input + span');
+  endSlide(card.parentElement); // this is the first choice, so there is none to slide from
+  const r = card.getBoundingClientRect();
+  const [x, y] = press ? [press[0] - r.x, press[1] - r.y] : [r.width / 2, r.height / 2];
+  const far = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)) + 8; // past the corners, and the focus ring too
+  const a = play(face, [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${far}px at ${x}px ${y}px)` }], { ms: 480, ease: 'cubic-bezier(.35, .1, .25, 1)' });
+  if (!a) return;
+  const before = h('span', { class: 'goal-before', 'aria-hidden': 'true' }, ...face.cloneNode(true).childNodes);
+  card.prepend(before);
+  after(a, () => before.remove());
+}
+
+/** A goal is worth a moment: chalk flies off the button and the person in the logo does pull-ups. */
+function celebrate(button) {
+  const r = button.getBoundingClientRect();
+  thud(button, 5);
+  for (const [x, count, reach] of [[0.08, 16, 80], [0.5, 26, 130], [0.92, 16, 80]]) chalk(r.x + r.width * x, r.y + 6, { count, reach, color: '#9AA5AB' });
+  pullUps(document.querySelector('.brand .logo'), 3);
+}
+
 /* ---- fields ---- */
 
 /** Remembers which field you were in and where the cursor was. Call the result with the new fields. */
@@ -195,14 +231,26 @@ function draftFields(draft, { goal, about, name, changed = () => {} }) {
       h('div', { class: 'stack-s' }, pick('sex', 'Sex', SEXES), h('p', { class: 'muted small' }, 'Used only for calories.')),
       h('div', { class: 'goal-options' }, pick('activity', 'Daily activity, training included', ACTIVITY.map(explained))));
   };
+  /** The fields and headings on the screen, by their part of the form and what they hold. */
+  const pieces = () => new Map([...box.querySelectorAll('.goal-fields > .stack > :not(.fields, datalist), .fields > *')].map((el) => [`${el.closest('section').getAttribute('aria-labelledby')} ${el.querySelector('[name]')?.name ?? el.textContent}`, el]));
+  /** What stays slides up or down to its new place. What is new lands, and so does what went to another column: it would cross the rest. */
   function paint() {
     const back = holdPlace(box);
+    // Measured from the top of the form, because a dialog moves as a whole when it gets another height.
+    const places = () => { const top = box.getBoundingClientRect(); return new Map([...pieces()].map(([k, el]) => { const r = el.getBoundingClientRect(); return [k, { el, x: r.x - top.x, y: r.y - top.y }]; })); };
+    const was = box.offsetParent && !still() ? places() : null;
     box.replaceChildren(...[goal && goalPart(), about && aboutPart()].filter(Boolean));
     back(box);
+    if (!was) return;
+    for (const [k, { el, ...is }] of places()) {
+      const old = was.get(k);
+      if (!old || Math.abs(old.x - is.x) > 1) land(el, 60);
+      else if (Math.abs(old.y - is.y) > 1) play(el, [{ transform: `translateY(${old.y - is.y}px)` }, { transform: 'none' }], { ms: 440, ease: EASE.land });
+    }
   }
   paint();
   return {
-    box, paint,
+    box, paint, pieces,
     /** Marks every problem and goes to the first one. True when there are none. */
     ok() {
       draft.problems = draft.check();
@@ -222,7 +270,19 @@ function draftFields(draft, { goal, about, name, changed = () => {} }) {
   };
 }
 
-const kindChoices = (draft, legend, picked) => h('div', { class: 'goal-kinds' }, choices(legend, 'kind', KINDS.map(explained), draft.text('kind'), (v) => { draft.typed.kind = v; draft.problems = {}; picked(); }));
+function kindChoices(draft, legend, picked) {
+  let press = null; // where you pressed. With the keyboard there is no such place.
+  const el = h('div', { class: 'goal-kinds' }, choices(legend, 'kind', KINDS.map(explained), draft.text('kind'), (v) => {
+    const first = !draft.text('kind');
+    draft.typed.kind = v;
+    draft.problems = {};
+    if (first) spread(el.querySelector(`[value=${v}]`).parentElement, press);
+    picked();
+  }));
+  el.addEventListener('click', (e) => { press = e.detail ? [e.clientX, e.clientY] : null; }, true);
+  lean(el, '.choice');
+  return el;
+}
 
 /* ---- the daily food worked out while you type ---- */
 
@@ -249,7 +309,17 @@ function previewBox(draft, useDate) {
       s.realisticDate && [h('p', {}, `At that pace you reach ${there} around ${dateShort(s.realisticDate, today)}.`), h('button', { type: 'button', class: 'btn', onclick: () => useDate(s.realisticDate) }, `Use ${dateShort(s.realisticDate, today)}`)],
     ];
   }
-  const show = (content) => box.replaceChildren(h('div', { class: 'stack' }, content));
+  /** The numbers roll from what they were to what they are, and the card goes along with its height. */
+  const show = (content) => {
+    const was = { tall: el.offsetHeight, kcal: box.querySelector('.huge')?.textContent, grams: [...box.querySelectorAll('dd')].map((d) => d.textContent) };
+    box.replaceChildren(h('div', { class: 'stack' }, content));
+    if (!was.tall || still()) return;
+    if (was.kcal == null) box.querySelectorAll('.goal-macros > div, .goal-macros ~ *').forEach((x, i) => land(x, 60 + i * 50));
+    roll(box.querySelector('.huge'), was.kcal);
+    box.querySelectorAll('dd').forEach((d, i) => roll(d, was.grams[i], { delay: i * 60 }));
+    el.getAnimations().forEach((a) => { if (a.id === 'tall') a.cancel(); });
+    if (el.offsetHeight !== was.tall) play(el, [{ height: `${was.tall}px`, overflow: 'clip' }, { height: `${el.offsetHeight}px`, overflow: 'clip' }], { ms: 420, ease: EASE.land, id: 'tall' });
+  };
 
   async function ask() {
     // Asking makes the app redraw, which would move someone typing a date back to its first part.
@@ -287,12 +357,23 @@ function goalForm(draft, { about, legend, extra }) {
   const preview = previewBox(draft, (date) => { draft.typed.target_date = date; delete draft.problems.target_date; fields.paint(); fields.box.querySelector('[name=target_date]').focus(); preview.update(0); });
   const fields = draftFields(draft, { goal: true, about, changed: () => preview.update() });
   const grid = h('div', { class: 'goal-grid', hidden: !draft.text('kind') }, fields.box, preview.el, extra);
-  const el = h('div', { class: 'goal-form' }, kindChoices(draft, legend, () => { grid.hidden = false; fields.paint(); preview.update(0); }), grid);
+  const el = h('div', { class: 'goal-form' }, kindChoices(draft, legend, () => {
+    const dialog = el.closest('dialog');
+    const tall = dialog?.offsetHeight;
+    fields.paint();
+    if (grid.hidden) {
+      grid.hidden = false;
+      landInSteps([...fields.pieces().values(), preview.el, ...(extra ? [extra] : [])]);
+    }
+    if (dialog && dialog.offsetHeight !== tall) play(dialog, [{ height: `${tall}px`, overflowY: 'hidden' }, { height: `${dialog.offsetHeight}px`, overflowY: 'hidden' }], { ms: 440, ease: EASE.land });
+    preview.update(0);
+  }), grid);
   return { el, ok: fields.ok };
 }
 
 /* ---- first run ---- */
 
+const CHEER = 550; // how long a saved goal is celebrated before Today opens
 // Kept here, not on the page, because the page redraws while you type.
 let setup = null;
 
@@ -301,7 +382,10 @@ function setupPage(data, ctx) {
   const key = JSON.stringify(known);
   setup ??= { draft: new Draft(known) };
   // Every preview makes the app redraw. When nothing new was saved the same fields go back, so a half-typed date survives.
-  if (setup.key === key) return setup.el;
+  if (setup.key === key) {
+    if (!setup.el.isConnected) setup.el.querySelectorAll('.choices').forEach(endSlide); // you left while it was sliding, and now you're back
+    return setup.el;
+  }
 
   const { draft } = setup;
   const back = holdPlace(setup.el);
@@ -315,12 +399,17 @@ function setupPage(data, ctx) {
     problem.hidden = true;
     if (!form.ok()) return;
     save.disabled = true;
+    hold(CHEER); // the screen stays until the pull-ups are under way
     try {
       await api('PUT', '/api/profile', draft.profile());
       const r = await draft.saveGoal();
       setup = null;
       toast('Goal saved', { change: r.change });
-      ctx.go('/');
+      save.classList.add('goal-saved');
+      celebrate(save);
+      await new Promise((done) => { setTimeout(done, holdLeft()); });
+      if (!el.isConnected) return; // you went somewhere else meanwhile
+      await ctx.go('/');
     } catch (err) {
       draft.failed = err.message;
       problem.textContent = err.message;
@@ -342,10 +431,11 @@ function newGoalDialog(data, ctx) {
   const form = goalForm(draft, { legend: 'What do you want to change?' });
   formDialog('Start a new goal', [h('p', { class: 'prose' }, `Your goal now, “${goalTitle(ctx.state.goal).toLowerCase()}”, is kept in your past goals.`), form.el], {
     action: 'Start new goal', wide: true,
-    submit: async () => {
+    submit: async (v, all) => {
       if (!draft.text('kind')) throw new Error('Choose what you want to change.');
       if (!form.ok()) throw new Error('Something needs fixing. Look at the marked fields.');
       const r = await draft.saveGoal();
+      celebrate(all.querySelector('.actions .main-action'));
       advice = null;
       toast('New goal started', { change: r.change });
     },
@@ -438,7 +528,7 @@ function goalCard(data, ctx) {
     h('div', { class: 'goal-now' },
       h('div', {}, h('h2', { id: 'goal-title' }, g.kind === 'strength' ? `Get stronger: ${g.lift_name}` : goalTitle(g)), h('div', {}, h('span', { class: 'huge' }, target), ' ', h('span', { class: 'unit' }, habit ? `${target === 1 ? 'workout' : 'workouts'} a week` : unit.weight))),
       h('p', { class: 'prose' }, h('strong', {}, words.lead), ' ', words.rest)),
-    h('div', { class: 'stack' }, barbell(status, `${status.plates} of 10 plates loaded. ${words.lead}`, ctx.fresh), h('div', { class: 'ends' }, h('span', {}, ends[0]), h('span', {}, ends[1]))),
+    h('div', { class: 'stack' }, barbell(status, `${status.plates} of 10 plates loaded. ${words.lead}`), h('div', { class: 'ends' }, h('span', {}, ends[0]), h('span', {}, ends[1]))),
     tell && h('div', { class: 'goal-note', role: 'status' }, tell.notes.map((n) => h('p', { class: 'prose' }, n)),
       tell.realisticDate && h('button', { class: 'btn', onclick: () => useDate(tell.realisticDate) }, `Use ${dateShort(tell.realisticDate, today)}`)),
     h('div', { class: 'goal-daily' },
@@ -461,15 +551,34 @@ function aboutCard(ctx) {
     h('div', {}, h('button', { class: 'btn', onclick: () => detailsDialog(ctx) }, 'Change details')));
 }
 
+/** Something that is gone: it slides out, and what is below it closes the gap. `gap` is the space above it in its parent. */
+const closeUp = (el, gap = 0) => queueMicrotask(() => {
+  const a = play(el, [{ height: `${el.offsetHeight}px`, minHeight: '0px', marginTop: '0px', overflow: 'clip', transform: 'none', opacity: 1 }, { transform: 'translateX(28px)', opacity: 0, height: `${el.offsetHeight}px`, marginTop: '0px', offset: 0.45 }, { height: '0px', minHeight: '0px', padding: '0px', marginTop: `${-gap}px`, overflow: 'clip', transform: 'translateX(28px)', opacity: 0 }], { ms: 400, ease: 'ease-in-out', fill: 'both' });
+  after(a, () => el.remove());
+});
+/** What was in the list at the last draw. What is gone since then is drawn once more, and closes up. */
+let knew = [];
 function factsCard(facts) {
+  const left = moment() === 'change' ? knew.filter((f) => !facts.some((x) => x.id === f.id)) : [];
+  // In the order they had, so each one closes where it was.
+  const all = left.length ? [...knew.filter((f) => left.includes(f) || facts.some((x) => x.id === f.id)).map((f) => facts.find((x) => x.id === f.id) ?? f), ...facts.filter((f) => !knew.some((x) => x.id === f.id))] : facts;
+  knew = facts;
+  const row = (f) => (left.includes(f)
+    ? h('li', { 'aria-hidden': 'true' }, h('span', {}, f.text), h('span', { class: 'icon-btn' }, icon('edit')))
+    : h('li', { 'data-id': f.id }, h('span', {}, f.text), iconButton('edit', `Change: ${f.text}`, () => factDialog(f))));
+  // The groups and the button have an id too, so they move along with the rows.
+  const group = (topic, name, list) => {
+    const gone = list.every((f) => left.includes(f));
+    const el = h('div', { 'data-id': topic, 'aria-hidden': gone && 'true' }, h('h3', {}, name), h('ul', { class: 'list' }, list.map(row)));
+    if (gone) closeUp(el, 18); else el.querySelectorAll('li[aria-hidden]').forEach((li) => closeUp(li));
+    return el;
+  };
   const add = h('button', { class: 'btn', onclick: () => factDialog() }, 'Add something');
   return h('section', { class: 'card goal-facts', 'aria-labelledby': 'facts-title' },
     h('div', {}, h('h2', { id: 'facts-title' }, 'What the agent knows about you'), h('p', { class: 'muted' }, 'It reads this every time you write to it.')),
-    facts.length
-      ? TOPICS.map(([topic, name]) => [name, facts.filter((f) => f.topic === topic)]).filter(([, list]) => list.length).map(([name, list]) => h('div', {}, h('h3', {}, name),
-        h('ul', { class: 'list' }, list.map((f) => h('li', { 'data-id': f.id }, h('span', {}, f.text), iconButton('edit', `Change: ${f.text}`, () => factDialog(f)))))))
-      : h('p', { class: 'empty' }, 'Nothing yet. Add an injury, food you avoid or when you train, or just tell the agent.'),
-    h('div', {}, add));
+    TOPICS.map(([topic, name]) => [topic, name, all.filter((f) => f.topic === topic)]).filter(([, , list]) => list.length).map((g) => group(...g)),
+    !facts.length && h('p', { class: 'empty' }, 'Nothing yet. Add an injury, food you avoid or when you train, or just tell the agent.'),
+    h('div', { 'data-id': 'add' }, add));
 }
 
 function settings(ctx) {

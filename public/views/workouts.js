@@ -2,6 +2,7 @@ import { h, api, field, weight, weightNumber, number, unit, toUser, dateShort, w
 import { barChart, lineChart } from '../lib/charts.js';
 import { setsText } from '../lib/forms.js';
 import { workoutDialog } from '../lib/workout-form.js';
+import { moment, play, still, whenSeen, chalk, EASE } from '../lib/motion.js';
 
 const PAGE = 20;
 let shown = PAGE;
@@ -12,16 +13,34 @@ const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const on = (d, today) => dateShort(d, today).replaceAll(' ', '\u00a0');
 const monthName = (d, today) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { month: 'long', ...(d.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) });
 
+/* ---- the goal for this week ---- */
+let drawn = null; // the week as it was last drawn, to see when the goal is reached
+/** The goal for the week is reached at this very moment: the number jumps, and chalk flies when it lands. */
+function celebrate(count, words) {
+  const number = count.firstChild;
+  play(number, [{ transform: 'none', easing: 'cubic-bezier(.2, .7, .4, 1)' }, { transform: 'translateY(-9px) scale(1.04)', offset: 0.4, easing: 'cubic-bezier(.6, 0, .9, .6)' }, { transform: 'scale(1.08, .84)', offset: 0.64, easing: EASE.hop }, { transform: 'none' }], { ms: 700, delay: 280, fill: 'none' });
+  play(words, [{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 420, delay: 640, ease: EASE.land });
+  const puff = (after, side, how) => setTimeout(() => { if (!number.isConnected) return; const r = number.getBoundingClientRect(); chalk(r.x + r.width * side, r.bottom - 12, how); }, after);
+  puff(730, 0.5, { color: 'var(--training)', count: 40, reach: 190 });
+  puff(760, 0.2, { color: '#EA9A90', count: 24, reach: 110 });
+  puff(760, 0.8, { color: '#EA9A90', count: 24, reach: 130 });
+  puff(860, 0.5, { color: 'var(--training)', count: 26, reach: 240 });
+}
+
 function weekSection({ workouts, weeks }, goal, today) {
   const week = weeks.at(-1);
   const target = goal?.workouts_per_week;
   const left = target ? target - week.trained : 0;
+  const count = h('div', { class: 'workouts-count' }, h('span', { class: 'huge' }, week.trained), h('span', { class: 'unit' }, target ? `of ${plural(target, 'workout')}` : week.trained === 1 ? 'workout' : 'workouts'));
+  const words = target && h('p', { class: 'muted prose' }, left > 0 ? `${left} more by Sunday to reach your goal.` : 'You reached your goal for this week.');
+  // More workouts than before, not a lower goal.
+  if (moment() === 'change' && target && drawn?.start === week.start && drawn.trained < target && week.trained >= target) queueMicrotask(() => celebrate(count, words));
+  drawn = { start: week.start, trained: week.trained };
   const logged = workouts.filter((w) => w.date >= week.start && w.date <= week.end).length;
   return h('section', { class: 'card workouts-split', 'aria-labelledby': 'wk-week' },
     h('div', { class: 'stack' },
-      h('h2', { id: 'wk-week' }, 'This week'),
-      h('div', { class: 'workouts-count' }, h('span', { class: 'huge' }, week.trained), h('span', { class: 'unit' }, target ? `of ${plural(target, 'workout')}` : week.trained === 1 ? 'workout' : 'workouts')),
-      target && h('p', { class: 'muted prose' }, left > 0 ? `${left} more by Sunday to reach your goal.` : 'You reached your goal for this week.'),
+      h('h2', { id: 'wk-week', 'data-home': 'training' }, 'This week'),
+      count, words,
       logged > week.trained && h('p', { class: 'muted small' }, 'Two workouts on the same day count as one.')),
     h('div', { class: 'stack' },
       h('h3', {}, 'Workouts in the last 12 weeks'),
@@ -86,6 +105,44 @@ function entry(w, today, again, edit) {
       h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change ${which}`, onclick: () => edit(w) }, 'Change')));
 }
 
+/* ---- the line down the history: it goes as far as you have scrolled, and lights a mark at each workout it passes ---- */
+let line = { lists: [], far: 0 }; // the lists of the months on the screen, and how far the line has come, from the top of the first
+/** Takes the line as far as it should be now. `pop` lets the marks it reaches jump. */
+function follow({ pop } = {}) {
+  const lists = line.lists.map((ul) => ({ ul, box: ul.getBoundingClientRect(), entries: [...ul.querySelectorAll('.workouts-entry')].map((li) => [li, li.offsetTop]) }));
+  const start = lists[0].box.top;
+  // The end of the line stays a bit below the middle of the window. Near the end of the page it runs on, so that it gets to the last workout.
+  const toGo = document.documentElement.scrollHeight - innerHeight - scrollY;
+  const tip = innerHeight * 0.6 + Math.max(0, innerHeight * 0.4 - toGo);
+  line.far = Math.max(line.far, tip - start);
+  for (const { ul, box, entries } of lists) {
+    const part = still() ? box.height : Math.min(box.height, Math.max(0, line.far - (box.top - start)));
+    ul.style.setProperty('--reach', (part / box.height).toFixed(4));
+    for (const [li, top] of entries) {
+      const reached = part >= top + 27;
+      if (reached === li.classList.contains('reached')) continue;
+      li.classList.toggle('reached', reached);
+      if (pop && reached) play(li, [{ transform: 'none' }, { transform: 'scale(1.7)', offset: 0.3 }, { transform: 'none' }], { ms: 460, ease: 'ease-out', pseudoElement: '::before' });
+    }
+  }
+}
+let asked = false;
+/** Once per frame at most. */
+const ask = (how) => { if (asked || !line.lists[0]?.isConnected) return; asked = true; requestAnimationFrame(() => { asked = false; follow(how); }); };
+addEventListener('scroll', () => ask({ pop: true }), { passive: true });
+addEventListener('resize', () => ask());
+const moved = new ResizeObserver(() => ask()); // the charts above the history draw a moment later
+
+/** Older workouts land one after another, and those further down when you get to them. They aren't new, so they get no colour. */
+function landFrom(at) {
+  let first = 0;
+  [...document.querySelectorAll('.workouts-entry')].slice(at).forEach((li) => {
+    li.getAnimations().forEach((a) => a.cancel());
+    const delay = li.getBoundingClientRect().top < innerHeight ? 90 * first++ : 0;
+    whenSeen(li, play(li, [{ transform: 'translateY(34px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 440, delay, ease: EASE.land }));
+  });
+}
+
 export default {
   title: 'Workouts',
   async load() {
@@ -112,6 +169,7 @@ export default {
       const at = shown;
       shown += PAGE;
       await ctx.go(location.pathname + location.search, { replace: true });
+      landFrom(at);
       document.querySelectorAll('.workouts-entry')[at]?.querySelector('button').focus({ preventScroll: true });
     };
 
@@ -121,16 +179,22 @@ export default {
       if (months.at(-1)?.key !== key) months.push({ key, list: [] });
       months.at(-1).list.push(w);
     }
-    return h('div', { class: 'view' },
+    const lists = months.map(({ list }) => h('ul', { class: 'card' }, list.map((w) => entry(w, today, (copyFrom) => open({ copyFrom }), (workout) => open({ workout }))), h('li', { class: 'workouts-line', 'aria-hidden': 'true' }, h('i', {}))));
+    line = { lists, far: moment() === 'change' ? line.far : 0 };
+    const view = h('div', { class: 'view' },
       h('div', { class: 'page-head' }, h('h1', {}, 'Workouts'), add()),
       weekSection(data, goal, today),
       strengthSection(data, ctx),
       h('h2', { style: { 'margin-top': '12px' } }, 'All your workouts'),
-      months.map(({ key, list }) => h('section', { class: 'workouts-month', 'aria-label': monthName(list[0].date, today) },
+      months.map(({ key, list }, i) => h('section', { class: 'workouts-month', 'aria-label': monthName(list[0].date, today) },
         h('div', { class: 'row between' }, h('h3', {}, monthName(list[0].date, today)), h('span', { class: 'muted small' }, plural(workouts.filter((w) => w.date.startsWith(key)).length, 'workout'))),
-        h('ul', { class: 'card' }, list.map((w) => entry(w, today, (copyFrom) => open({ copyFrom }), (workout) => open({ workout })))))),
+        lists[i])),
       workouts.length > shown && h('div', { class: 'workouts-more' },
         h('button', { type: 'button', class: 'btn', onclick: more }, 'Show more'),
         h('span', { class: 'muted' }, `${shown} of ${workouts.length} shown`)));
+    moved.disconnect();
+    moved.observe(view);
+    queueMicrotask(follow);
+    return view;
   },
 };

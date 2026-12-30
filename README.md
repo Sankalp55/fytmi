@@ -53,5 +53,8 @@ The page only opens on this Mac. What you write to the agent, the parts of your 
 | `lib/mcp.mjs` | What the agent is allowed to do |
 | `server.mjs` | The local web server |
 | `public/` | The screens |
+| `public/lib/motion.js`, `public/lib/effects.js`, `public/motion/` | The animations |
+
+The animations use no outside code. If your Mac is set to reduce motion, the screens stay still.
 
 Some names inside the code still say `repbook`, the app's first name: the data folder, the database, the `x-repbook` header and the `REPBOOK_` settings. Run the tests with `npm test`. `PORT` changes the port and `REPBOOK_DATA` the data folder.

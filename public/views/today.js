@@ -3,6 +3,31 @@ import { barbell, sparkline, weekBar, meter, meterRow } from '../lib/charts.js';
 import { goalWords, goalNumber, goalEnds, slotName, foodWords } from '../lib/words.js';
 import { weightDialog, mealDialog, setsText } from '../lib/forms.js';
 import { workoutDialog } from '../lib/workout-form.js';
+import { moment, play, highlight, chalk } from '../lib/motion.js';
+
+/* ---- the goal ---- */
+let drawn = null; // the goal as it was last drawn, to see what is new
+/** The words about your goal under a marker pen. Other words get a new stroke. */
+function lead(text) {
+  const el = highlight(h('strong', { style: { 'font-weight': 600 } }, text));
+  if (moment() === 'change' && drawn && drawn.lead !== text) play(el, [{ backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }], { ms: 620, delay: 300, ease: 'cubic-bezier(.4, 0, .2, 1)' });
+  return el;
+}
+/** The tenth plate is on. Once it has landed, the plates jump one after another, and each throws up chalk where it comes down. */
+function celebrate(bar) {
+  // From the top of the plate: chalk in the colour of a plate can't be seen in front of one.
+  const puff = (after, plate, how) => setTimeout(() => { if (!plate.isConnected) return; const r = plate.getBoundingClientRect(); chalk(r.x + r.width / 2, r.top + 8, how); }, after);
+  const plates = [...bar.querySelectorAll('.plate')];
+  plates.forEach((p, i) => {
+    const delay = 520 + i * 60;
+    play(p, [{ transform: 'none', easing: 'cubic-bezier(.2, .7, .4, 1)' }, { transform: 'translateY(-20px)', offset: 0.4, easing: 'cubic-bezier(.6, 0, .9, .6)' }, { transform: 'none', offset: 0.75, easing: 'ease-out' }, { transform: 'translateY(-3px)', offset: 0.88, easing: 'ease-in' }, { transform: 'none' }], { ms: 440, delay, fill: 'none' });
+    puff(delay + 330, p, { color: i % 2 ? '#7C868C' : 'var(--ink)', count: 12, reach: 70 });
+  });
+  const end = 520 + plates.length * 60 + 330;
+  puff(end, plates.at(-1), { color: 'var(--ink)', count: 36, reach: 170 });
+  puff(end + 60, plates.at(-1), { count: 24, reach: 120 });
+  puff(end + 60, plates[0], { color: 'var(--ink)', count: 24, reach: 130 });
+}
 
 export default {
   title: 'Today',
@@ -23,14 +48,20 @@ export default {
     const delta = weekAgo ? Number(weightNumber(last.trend)) - Number(weightNumber(weekAgo.trend)) : null; // on the numbers shown, as in the goal's sentence
     const left = day.targets?.kcal && day.targets.kcal - day.totals.kcal;
     const lastWorkout = training.workouts[0];
+    const bar = barbell(status, `${status.plates} of 10 plates loaded. ${words.lead}`);
+    const marked = lead(words.lead);
+    const done = moment() === 'change' && drawn?.goal === goal.id && drawn.plates < 10 && status.plates >= 10;
+    drawn = { goal: goal.id, plates: status.plates, lead: words.lead };
+    // Once the screen is in the page, so that it can be measured.
+    if (done) queueMicrotask(() => celebrate(bar));
 
     return h('div', { class: 'view' },
       h('div', { class: 'page-head' }, h('h1', {}, dateLong(today))),
       h('section', { class: 'card', 'aria-label': 'Your goal', style: { padding: '24px 28px', gap: '18px' } },
         h('div', { class: 'goal-now' },
           h('div', { class: 'stack-s', style: { gap: '2px' } }, h('div', { class: 'muted' }, n.label), h('div', {}, h('span', { class: 'huge' }, n.value), ' ', h('span', { class: 'unit' }, n.unit))),
-          h('p', { class: 'prose' }, h('strong', { style: { 'font-weight': 600 } }, words.lead), ' ', words.rest)),
-        barbell(status, `${status.plates} of 10 plates loaded. ${words.lead}`, ctx.fresh),
+          h('p', { class: 'prose' }, marked, ' ', words.rest)),
+        bar,
         h('div', { class: 'ends' }, h('span', {}, ends[0]), h('span', {}, ends[1]))),
 
       h('div', { class: 'cards' },

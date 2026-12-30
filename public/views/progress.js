@@ -2,6 +2,7 @@ import { h, api, weight, weightNumber, length, number, unit, toUser, dateShort, 
 import { lineChart, barChart } from '../lib/charts.js';
 import { goalWords, goalEnds, goalTitle } from '../lib/words.js';
 import { weightDialog } from '../lib/forms.js';
+import { EASE, highlight, moment, play, still } from '../lib/motion.js';
 
 const REVIEW = 'Review my last 7 days against my goal: what went well, what slipped, and one thing to do next week.';
 const sum = (list, get) => list.reduce((t, x) => t + get(x), 0);
@@ -206,13 +207,89 @@ function pastGoalsPart({ pastGoals, goal, weights, today }) {
   })));
 }
 
+/* ---- the line down the side: it follows your scrolling and takes the colour of the part you are at ---- */
+/** How far down the report the line is, in pixels. Kept here, so a redraw goes on from there. */
+let reached = 0;
+
+function trace(sheet) {
+  const line = h('div', { class: 'prog-line', 'aria-hidden': 'true' }, h('i', { class: 'prog-track' }), h('i', { class: 'prog-lit' }), h('i', { class: 'prog-head' }));
+  // One mark for every part, in its colour.
+  const marks = [...sheet.children].map((part) => ({ part, title: part.querySelector('h2'), top: 0, on: false,
+    el: h('i', { class: `prog-mark ${[...part.classList].find((c) => c.startsWith('is-')) ?? 'is-me'}` }) }));
+  line.append(...marks.map((m) => m.el));
+  sheet.append(line);
+
+  let at = moment() === 'enter' ? 0 : reached;
+  let end = 0;
+  let speed = 0;
+  let frame = 0;
+  let last = 0;
+  /** Where you are reading: just above the middle of the window at the top of the page, and at the end of the page all the way down. */
+  const target = () => {
+    const room = document.documentElement.scrollHeight - innerHeight;
+    const eye = innerHeight * (0.46 + 0.54 * (room > 0 ? Math.min(1, scrollY / room) : 1));
+    return Math.max(marks[0].top, Math.min(end, eye - sheet.getBoundingClientRect().top));
+  };
+  /** Draws the line up to `at`. A mark lights up when the line touches it, with a small hop, unless it was there already. */
+  const draw = (hop) => {
+    reached = at;
+    line.style.setProperty('--y', `${at.toFixed(1)}px`);
+    for (const m of marks) {
+      const on = at >= m.top - 9; // half the head of the line
+      if (on === m.on) continue;
+      m.on = on;
+      m.el.classList.toggle('prog-reached', on);
+      if (on && hop) play(m.el, [{ transform: 'scale(.3)' }, { transform: 'none' }], { ms: 480, ease: EASE.hop });
+    }
+  };
+  const step = (now) => {
+    const time = Math.max(0, Math.min(0.03, (now - last) / 1000));
+    last = now;
+    const to = target();
+    speed += ((to - at) * 70 - speed * 15) * time;
+    at += speed * time;
+    const there = still() || (Math.abs(to - at) < 0.3 && Math.abs(speed) < 4);
+    if (there) at = to;
+    draw(!there);
+    frame = there || !sheet.isConnected ? 0 : requestAnimationFrame(step);
+  };
+  const follow = () => {
+    if (frame || !line.offsetParent) return; // on its way already, or no room for it in this window
+    last = performance.now();
+    speed = 0;
+    frame = requestAnimationFrame(step);
+  };
+  /** Finds the headings again. Charts draw a moment later and the window can change, and both move them. */
+  const measure = () => {
+    for (const m of marks) { m.top = m.title.offsetTop + parseFloat(getComputedStyle(m.title).lineHeight) / 2; m.el.style.top = `${m.top}px`; }
+    end = sheet.clientHeight - 24;
+    line.style.setProperty('--from', `${marks[0].top}px`);
+    line.style.setProperty('--to', `${end}px`);
+    // The colours pass into each other just before each heading.
+    const colour = (m) => getComputedStyle(m.el).getPropertyValue('--c');
+    line.style.setProperty('--colours', `linear-gradient(${marks.flatMap((m, i) => [i && `${colour(marks[i - 1])} ${m.top - 46}px`, `${colour(m)} ${m.top - 6}px`]).filter(Boolean).join(', ')})`);
+  };
+
+  const gone = new AbortController();
+  const size = new ResizeObserver(() => {
+    if (!sheet.isConnected) { size.disconnect(); gone.abort(); return; } // it also tells when the sheet leaves the page
+    measure();
+    draw(false);
+    follow();
+  });
+  size.observe(sheet);
+  addEventListener('scroll', follow, { passive: true, signal: gone.signal });
+  addEventListener('resize', follow, { signal: gone.signal });
+  return sheet;
+}
+
 /* ---- the screen ---- */
 function verdict({ goal, status, today }) {
   if (!goal) return h('section', { class: 'prog-verdict' }, h('h2', {}, 'No goal yet.'), h('p', { class: 'prose' }, 'This is what you’ve logged so far. With a goal, it also says if you’re on track.'), goTo('/goal', 'Set a goal'));
   const words = goalWords(goal, status, today);
   const next = { reached: 'Set a new goal', 'past-date': 'Change the date' }[status.state];
   const [from, to] = goalEnds(goal, status, today);
-  return h('section', { class: 'prog-verdict' }, h('h2', {}, words.lead), words.rest && h('p', { class: 'prose' }, words.rest),
+  return h('section', { class: 'prog-verdict' }, h('h2', {}, highlight(h('span', {}, words.lead))), words.rest && h('p', { class: 'prose' }, words.rest),
     goal.kind !== 'maintain' && status.now != null && h('p', { class: 'muted' }, `${goal.kind === 'strength' ? `${cap(goal.lift_name)}: from` : 'From'} ${from} to a goal of ${to}.`), next && goTo('/goal', next));
 }
 
@@ -231,12 +308,12 @@ export default {
     const lines = reportLines(d);
     return h('div', { class: 'view' },
       h('div', { class: 'page-head' }, h('h1', {}, 'Progress'), h('button', { type: 'button', class: 'btn main-action', onclick: () => ctx.ask(REVIEW) }, 'Ask the agent for a weekly review')),
-      h('div', { class: 'prog-sheet' },
+      trace(h('div', { class: 'prog-sheet' },
         verdict(d),
         part('', 'Last 4 full weeks', p(`${dateShort(lines.from, today)} to ${dateShort(lines.to, today)}`),
           h('dl', { class: 'prog-lines' }, [['is-body', 'Body', lines.body], ['is-food', 'Food', lines.food], ['is-training', 'Training', lines.training]].map(([colour, name, line]) => h('div', { class: colour },
             h('dt', { class: 'tag' }, name), h('dd', {}, line.now, line.before && h('span', { class: 'muted' }, ` ${line.before}`)))))),
         goal?.kind === 'strength' && goalLiftPart(d),
-        weightPart(d), workoutsPart(d), foodPart(d), liftsPart(d), photosPart(d), pastGoalsPart(d)));
+        weightPart(d), workoutsPart(d), foodPart(d), liftsPart(d), photosPart(d), pastGoalsPart(d))));
   },
 };

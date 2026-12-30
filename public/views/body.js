@@ -1,6 +1,7 @@
 import { h, api, toast, weight, weightNumber, length, number, unit, toUser, dateShort, dateLong, weekdayShort, addDays, choices, iconButton } from '../lib/ui.js';
 import { lineChart, sparkline } from '../lib/charts.js';
 import { weightDialog, measureDialog, MEASURES } from '../lib/forms.js';
+import { play, still, EASE } from '../lib/motion.js';
 
 const RANGES = [['4w', '4 weeks'], ['3m', '3 months'], ['1y', '1 year'], ['all', 'All']];
 const DAYS = { '4w': 28, '3m': 91, '1y': 365 };
@@ -18,6 +19,26 @@ function moved(diff, show) {
 }
 const fact = (name, change, after = '') => h('div', { class: 'body-fact' }, h('dt', { class: 'muted' }, name),
   h('dd', {}, change ? [h('span', { class: 'big' }, change[0]), ` ${change[1]}${after}`] : h('span', { class: 'big' }, 'No change')));
+
+/** The table under "Show each entry" rolls out from under its name, and back in. */
+function rollsOut(details) {
+  const [name, box] = details.children;
+  let closing = false;
+  name.addEventListener('click', (e) => {
+    if (still()) return;
+    e.preventDefault();
+    const from = details.open ? box.offsetHeight : 0; // it may be on its way still
+    closing = details.open && !closing;
+    details.toggleAttribute('data-closing', closing); // a redraw meanwhile leaves it closed
+    details.open = true;
+    box.getAnimations().forEach((a) => a.cancel());
+    const to = closing ? 0 : box.offsetHeight;
+    const a = play(box, [{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }], { ms: closing ? 240 : 420, ease: closing ? 'cubic-bezier(.4, 0, .6, 1)' : EASE.out, fill: closing ? 'both' : 'backwards' });
+    if (closing) a.onfinish = () => { details.open = closing = false; details.removeAttribute('data-closing'); a.cancel(); };
+    else play(box.firstChild, [{ transform: 'translateY(-28px)' }, { transform: 'none' }], { ms: 460, ease: EASE.land });
+  });
+  return details;
+}
 
 let removed = 0;
 async function removeWeight(w, ctx) {
@@ -96,12 +117,12 @@ function measurementsCard({ rows, from, range }, ctx) {
         h('td', { class: 'r' }, h('strong', {}, measure(l.key, l.last[l.key])), l.last.date !== newest && h('span', { class: 'muted small body-under' }, dateShort(l.last.date, today))),
         h('td', { class: 'r' }, change(l)),
         h('td', { class: 'body-spark' }, l.shown.length > 1 && sparkline(l.shown.map((r) => r[l.key]), 'var(--body)', `${l.name}, ${l.shown.length} entries from ${measure(l.key, l.shown[0][l.key])} to ${measure(l.key, l.last[l.key])}`)))))),
-    h('details', { class: 'data' }, h('summary', {}, 'Show each entry'),
+    rollsOut(h('details', { class: 'data' }, h('summary', {}, 'Show each entry'),
       h('div', { class: 'table-wrap body-entries' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), used.map(([, name]) => h('th', { scope: 'col', class: 'r' }, name)), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Change')))),
         h('tbody', {}, [...rows].reverse().filter((r) => r.date >= from).map((r) => h('tr', { 'data-id': `m${r.date}` }, h('th', { scope: 'row' }, dateShort(r.date, today)),
           used.map(([k]) => h('td', { class: 'r' }, r[k] == null ? '–' : measure(k, r[k]))),
-          h('td', { class: 'body-actions' }, h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change measurements from ${dateLong(r.date)}`, onclick: () => measureDialog({ today, date: r.date, row: r }) }, 'Change')))))))));
+          h('td', { class: 'body-actions' }, h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change measurements from ${dateLong(r.date)}`, onclick: () => measureDialog({ today, date: r.date, row: r }) }, 'Change'))))))))));
 }
 
 function historyCard(shown, ctx) {
@@ -116,14 +137,34 @@ function historyCard(shown, ctx) {
       h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Change weight on ${dateLong(w.date)}`, onclick: () => weightDialog({ today, date: w.date, kg: w.kg }) }, 'Change'),
       iconButton('trash', `Delete weight on ${dateLong(w.date)}`, () => removeWeight(w, ctx))));
   const list = h('tbody', {});
+  const box = h('div', { class: 'table-wrap body-history' }, h('table', { class: notes && 'with-notes' },
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col', class: 'r' }, 'Weight'), h('th', { scope: 'col', class: 'r' }, 'Trend'), notes && h('th', { scope: 'col', class: 'body-note' }, 'Note'), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Change or delete')))),
+    list));
   const fill = () => list.replaceChildren(...(showAll ? newest : newest.slice(0, FIRST_ROWS)).map(row));
   const words = () => (showAll ? `Show the latest ${FIRST_ROWS}` : `Show all ${newest.length}`);
   fill();
-  return h('section', { class: 'card is-body' }, h('h2', { class: 'tag' }, 'Weigh-ins'),
-    h('div', { class: 'table-wrap body-history' }, h('table', { class: notes && 'with-notes' },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col', class: 'r' }, 'Weight'), h('th', { scope: 'col', class: 'r' }, 'Trend'), notes && h('th', { scope: 'col', class: 'body-note' }, 'Note'), h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Change or delete')))),
-      list)),
-    newest.length > FIRST_ROWS && h('div', {}, h('button', { type: 'button', class: 'btn', onclick: (e) => { showAll = !showAll; fill(); e.currentTarget.textContent = words(); e.currentTarget.scrollIntoView({ block: 'nearest' }); } }, words())));
+  /** More rows roll out under the last one, and the page stays where it is. */
+  const toggle = (e) => {
+    const button = e.currentTarget;
+    showAll = !showAll;
+    button.textContent = words();
+    const tall = box.offsetHeight; // it may be on its way still
+    box.getAnimations().forEach((a) => a.cancel());
+    // Nobody sees more than one window of it move. The rest is there at once.
+    const roll = (from, to, ms, ease) => play(box, [{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }], { ms, ease });
+    if (showAll) {
+      fill();
+      roll(tall, Math.min(box.offsetHeight, tall + innerHeight), 560, EASE.out);
+      [...list.rows].slice(FIRST_ROWS, FIRST_ROWS + 16).forEach((tr, i) => play(tr, [{ transform: 'translateY(-22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 380, delay: 30 + i * 26, ease: EASE.land }));
+      return;
+    }
+    const short = list.rows[FIRST_ROWS].getBoundingClientRect().top - box.getBoundingClientRect().top;
+    const a = roll(Math.min(tall, short + 480), short, 280, 'cubic-bezier(.4, 0, .6, 1)');
+    if (a) a.onfinish = fill; else fill();
+    button.scrollIntoView({ block: 'nearest' });
+  };
+  return h('section', { class: 'card is-body' }, h('h2', { class: 'tag' }, 'Weigh-ins'), box,
+    newest.length > FIRST_ROWS && h('div', {}, h('button', { type: 'button', class: 'btn', onclick: toggle }, words())));
 }
 
 export default {

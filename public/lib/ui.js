@@ -1,4 +1,7 @@
 // Small shared toolkit for every screen. Text always goes in as text, never as HTML.
+import { hold } from './motion.js';
+import { origin, growDialog, closeDialog, busy, drawTick, shake, TICK, goneIn, springUp, dropDown, countdown, slideChoice, resumeSlide, unfold } from './effects.js';
+
 const SVG = new Set(['svg', 'path', 'line', 'polyline', 'circle', 'rect', 'g', 'text', 'title']);
 
 /** h('p', {class: 'muted', onclick}, 'text', child) makes an element. */
@@ -22,8 +25,12 @@ export const setLog = (name) => { log = name; };
 export const logName = () => log;
 /** Says which log the page is showing, so the server can refuse a change meant for the other one. */
 export const headers = () => ({ 'x-repbook': '1', ...(log && { 'x-repbook-log': log }) });
+let saved = false;
+/** True once after you saved something yourself, so that the screen shows it at once. */
+export const youSaved = () => { const was = saved; saved = false; return was; };
 export async function api(method, path, body) {
   let res;
+  if (method !== 'GET' && !/preview|chat/.test(path)) saved = true;
   try {
     res = await fetch(path, { method, headers: { ...headers(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch { throw Object.assign(new Error('Fytmi isn’t running. Start it again, then reload this page.'), { offline: true }); }
@@ -32,6 +39,7 @@ export async function api(method, path, body) {
   return data;
 }
 
+let saving = 0; // until when a dialog is showing its tick. A message that comes with it waits for that.
 /* ---- messages at the bottom of the screen. `change` is one saved change or a list of them, and adds Undo ----
    After a delete with the keyboard, the focus goes to Undo: the thing it was on is gone. */
 export function toast(text, { change, deleted, stay } = {}) {
@@ -40,18 +48,29 @@ export function toast(text, { change, deleted, stay } = {}) {
   const from = log;
   const el = h('div', { class: 'toast' }, h('span', {}, text), change && h('button', { type: 'button', onclick: async () => {
     if (el.contains(document.activeElement)) document.getElementById('main')?.focus({ preventScroll: true });
-    el.remove();
+    dropDown(el);
     await undo(change, from);
   } }, 'Undo'));
   // It stays while you point at it or have the focus on it.
   let timer = null;
   const held = { pointer: false, focus: false };
-  const wait = (by, on) => { if (by) held[by] = on; clearTimeout(timer); if (!held.pointer && !held.focus && !stay) timer = setTimeout(() => el.remove(), change ? 8000 : 5000); };
+  const ms = change ? 8000 : 5000;
+  const line = change && !stay && countdown(el, ms);
+  const wait = (by, on) => {
+    if (by) held[by] = on;
+    clearTimeout(timer);
+    if (el.inert || stay) return;
+    if (held.pointer || held.focus) { line && line.stop(); return; }
+    timer = setTimeout(() => dropDown(el), ms);
+    line && line.run();
+  };
   el.addEventListener('pointerenter', () => wait('pointer', true));
   el.addEventListener('pointerleave', () => wait('pointer', false));
   el.addEventListener('focusin', () => wait('focus', true));
   el.addEventListener('focusout', () => wait('focus', false));
-  box.replaceChildren(el);
+  [...box.children].forEach(dropDown);
+  box.append(el);
+  springUp(el, Math.max(0, saving - performance.now()));
   wait();
   if (deleted && change && byKeyboard) el.querySelector('button').focus();
 }
@@ -122,8 +141,15 @@ export function field(label, { unit: suffix, hint, options, multiline, ...props 
 }
 /** One choice from a few, as buttons. options: [[value, label]] */
 export function choices(legend, name, options, value, onchange) {
-  return h('fieldset', { class: 'stack-s' }, h('legend', {}, legend), h('div', { class: 'choices' }, options.map(([v, text]) => h('label', { class: 'choice' },
-    h('input', { type: 'radio', name, value: v, checked: v === value, onchange: onchange && (() => onchange(v)) }), h('span', {}, text)))));
+  return h('fieldset', { class: 'stack-s' }, h('legend', {}, legend), choiceRow(name, options, value, onchange));
+}
+/** Only the buttons. The marker slides from the old choice to the new one, also when onchange draws them all again. */
+export function choiceRow(name, options, value, onchange) {
+  let now = options.findIndex(([v]) => v === value);
+  const box = h('div', { class: 'choices' }, options.map(([v, text], i) => h('label', { class: 'choice' },
+    h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => { slideChoice(box, name, now, i); now = i; onchange?.(v); } }), h('span', {}, text))));
+  resumeSlide(box, name, now);
+  return box;
 }
 /** Reads a form into an object. Number boxes become numbers, blank ones become null. */
 export function values(form) {
@@ -136,18 +162,27 @@ export function values(form) {
 }
 
 /* ---- dialogs ---- */
-/** Opens a dialog and returns it. Call dialog.close() to finish. Forms belong here, because screens redraw when data changes. */
+/**
+ * Opens a dialog and returns it. Call dialog.close() to finish. Forms belong here, because screens redraw when data changes.
+ * close(wait) closes it at once too, but leaves its picture in place that many ms before it goes.
+ */
 export function openDialog(title, content, { wide } = {}) {
   const back = document.activeElement;
+  const from = origin();
   const heading = `d${++ids}`;
   const d = h('dialog', { class: wide && 'wide', 'aria-labelledby': heading },
     h('div', { class: 'dialog-head' }, h('h2', { id: heading }, title), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))),
     h('div', { class: 'dialog-body' }, content));
   // Focus goes back to where it was, unless something else (the agent box) has taken it on purpose.
-  d.addEventListener('close', () => { const a = document.activeElement; const free = !a || a === document.body || d.contains(a); d.remove(); if (free && back?.isConnected) back.focus(); });
+  d.addEventListener('close', () => { const a = document.activeElement; const free = !a || a === document.body || d.contains(a); if (!d.classList.contains('leaving')) d.remove(); if (free && back?.isConnected) back.focus(); });
+  const opened = performance.now();
+  d.close = (wait) => { if (d.open) closeDialog(d, { from, opened, wait }); };
+  // Escape closes it the same way. A file picker inside sends `cancel` too.
+  d.addEventListener('cancel', (e) => { if (e.target === d) { e.preventDefault(); d.close(); } });
   document.body.append(d);
   d.showModal();
   d.querySelector('.dialog-body :is(input:not([type=radio],[type=file]), select, textarea)')?.focus();
+  growDialog(d, from);
   return d;
 }
 /**
@@ -157,16 +192,32 @@ export function openDialog(title, content, { wide } = {}) {
 export function formDialog(title, content, { action = 'Save', submit, remove, wide }) {
   const problem = h('p', { class: 'error', role: 'alert', hidden: true });
   const button = h('button', { class: 'btn main-action' }, action);
+  const drop = remove && h('button', { type: 'button', class: 'btn danger', style: { 'margin-right': 'auto' }, onclick: () => work(remove) }, 'Delete');
   const work = async (fn, saved) => {
+    const had = !problem.hidden;
+    const used = saved ? button : drop;
     button.disabled = true;
-    problem.hidden = true;
+    problem.style.visibility = 'hidden'; // it keeps its place, or the button would move while you press it
+    busy(used, true);
+    if (saved) {
+      hold(TICK + 180); // the screen changes when the dialog is out of the way, not under it
+      saving = performance.now() + TICK + goneIn();
+    }
     try {
       const r = await fn();
-      d.close();
+      // A tick when something was saved. Nothing changed gives null, and a delete has nothing left to tick.
+      const wait = saved && r !== null && d.open ? drawTick(button) : 0;
+      saving = performance.now() + wait + goneIn();
+      d.close(wait);
       if (r?.label) toast(saved && r.change ? `Saved: ${r.label.replace(/^Changed /, '')}` : r.label, { change: r.change, deleted: !saved });
     } catch (e) {
+      saving = 0;
+      busy(used, false);
       problem.textContent = e.message;
       problem.hidden = false;
+      problem.style.visibility = '';
+      if (!had) unfold(problem);
+      shake(d);
       button.disabled = false;
       if (!d.contains(document.activeElement)) button.focus(); // a button that is switched off loses the focus
     }
@@ -179,7 +230,7 @@ export function formDialog(title, content, { action = 'Save', submit, remove, wi
     throw new Error(`${odd.labels[0].textContent} needs to be a number.`);
   };
   const form = h('form', { class: 'stack', novalidate: true, onsubmit: (e) => { e.preventDefault(); work(() => submit(read(), form), true); } }, content, problem,
-    h('div', { class: 'actions' }, remove && h('button', { type: 'button', class: 'btn danger', style: { 'margin-right': 'auto' }, onclick: () => work(remove) }, 'Delete'), h('button', { type: 'button', class: 'btn quiet', onclick: () => d.close() }, 'Cancel'), button));
+    h('div', { class: 'actions' }, drop, h('button', { type: 'button', class: 'btn quiet', onclick: () => d.close() }, 'Cancel'), button));
   const d = openDialog(title, form, { wide });
   return d;
 }

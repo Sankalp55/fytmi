@@ -1,0 +1,35 @@
+/* Motion for Today, Food, Workouts and Body. */
+
+/* Food: the water in glasses of 250 ml. It has a blue of its own, lighter than the one for the body. */
+.food-glasses { display: flex; flex-wrap: wrap; align-content: start; gap: 5px 4px; min-height: 28px; }
+.food-glass { flex: none; width: 22px; height: 28px; overflow: visible; }
+.food-glass-water { fill: #5DB4E8; }
+.food-glass-wall { fill: none; stroke: #8E9AA1; stroke-width: 1.5; stroke-linecap: round; }
+/* The room that the glasses need goes between the meters too. */
+.food-macros { flex: 1; justify-content: space-around; margin-top: 0; }
+
+/* Food: the list, when a food goes or another day comes. */
+.food-eaten { position: relative; overflow: clip; }
+.food-ghost { position: absolute; list-style: none; pointer-events: none; }
+li.food-ghost { z-index: 1; background: var(--card); }
+/* The line above a meal belongs to its name, so the two move together. */
+.food-group { border-top-color: transparent; }
+.food-group-head { position: relative; }
+.food-group-head::before { content: ''; position: absolute; inset: -9px 0 auto; border-top: 1px solid var(--line); }
+
+/* Workouts: the month stays at the top while you scroll through its list. */
+.workouts-month > .row { position: sticky; top: 0; z-index: 2; margin: -10px 0; padding: 10px 0; background: var(--chalk); }
+.workouts-entry .btn { scroll-margin-top: 60px; }
+/* A bar down the left of the list, with a small plate at each workout. Without scripts or with less motion it is simply red. */
+.workouts-month .card { position: relative; padding-left: 48px; }
+.workouts-line { position: absolute; left: 21px; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: #DDE2E5; overflow: hidden; pointer-events: none; }
+.workouts-line i { display: block; height: 100%; background: var(--training); transform: scaleY(var(--reach, 1)); transform-origin: top; }
+.workouts-entry { position: relative; }
+.workouts-entry::before { content: ''; position: absolute; z-index: 1; left: -34px; top: 22px; width: 18px; height: 9px; border-radius: 3px; border: 2px solid #C3CACE; background: var(--card); }
+.workouts-entry.reached::before { border-color: var(--training); background: var(--training); }
+@media (max-width: 760px) {
+  .workouts-month .card { padding-left: 38px; }
+  .workouts-line { left: 15px; }
+  .workouts-entry::before { left: -29px; width: 16px; }
+}
+.workouts-count .huge { display: inline-block; transform-origin: 50% 90%; }

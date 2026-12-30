@@ -1,6 +1,7 @@
 // Add or change a workout. People use this between sets, so it fills in what they did last time.
-import { h, api, field, formDialog, values, readNumber, logName, icon, iconButton, toast, unit, toUser, fromUser, weightNumber, dateShort } from './ui.js';
+import { h, api, field, choiceRow, formDialog, values, readNumber, logName, icon, iconButton, toast, unit, toUser, fromUser, weightNumber, dateShort } from './ui.js';
 import { setsText } from './forms.js';
+import { measureParts, moveParts, unfold, slideIn } from './effects.js';
 
 const tidy = (n) => String(Math.round(n * 100) / 100);
 /** What one set holds in each mode. `show` turns a stored value into yours, `read` turns it back. */
@@ -54,8 +55,15 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
   const parts = new Map();
   const box = h('div', { class: 'workout-form-list' });
 
-  /** Draws every exercise again from `list`, then puts the focus where it helps. */
-  const draw = (focus) => { box.replaceChildren(...list.map(block)); focus?.()?.focus(); };
+  let blocks = new Map(); // the element of each exercise
+  /** Draws every exercise again from `list`, then puts the focus where it helps. What was added or removed opens or closes. */
+  const draw = (focus) => {
+    const before = measureParts(blocks);
+    blocks = new Map(list.map((ex, i) => [ex, block(ex, i)]));
+    box.replaceChildren(...blocks.values());
+    focus?.()?.focus();
+    moveParts(before, blocks, { kind: (el) => el.classList[0], follow: true });
+  };
   const change = () => { touched = true; };
 
   function block(ex, i) {
@@ -69,13 +77,27 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
     parts.set(ex, el);
     const last = h('p', { class: 'muted small', 'aria-live': 'polite' });
     const sets = h('div', { class: 'workout-form-sets' });
-    const modes = h('div', { class: 'choices' });
-    const showLast = () => { const l = lastTime(ex.name); last.textContent = l && setsText(l.sets) ? `Last time: ${setsText(l.sets)} on ${dateShort(l.date, today)}` : ''; };
+    const modes = h('fieldset', {});
+    const showLast = () => {
+      const l = lastTime(ex.name);
+      const had = last.textContent;
+      last.textContent = l && setsText(l.sets) ? `Last time: ${setsText(l.sets)} on ${dateShort(l.date, today)}` : '';
+      if (!had && last.textContent && last.isConnected) unfold(last);
+    };
 
-    const drawModes = () => modes.replaceChildren(...MODES.map(([v, text]) => h('label', { class: 'choice' },
-      h('input', { type: 'radio', name: `${id}-mode`, value: v, checked: v === ex.mode, onchange: () => { ex.mode = v; ex.switched = true; ex.auto = false; change(); drawSets(); } }), h('span', {}, text))));
+    const pick = (v) => {
+      ex.mode = v;
+      ex.switched = true;
+      ex.auto = false;
+      change();
+      drawSets();
+      slideIn(el.inputs, v === 'time' ? 1 : -1);
+    };
+    const drawModes = () => modes.replaceChildren(el.legend, choiceRow(`${id}-mode`, MODES, ex.mode, pick));
 
+    let rows = new Map(); // the element of each set
     const drawSets = () => {
+      const before = measureParts(rows);
       const columns = COLUMNS[ex.mode];
       const [other, otherName] = MODES.find(([m]) => m !== ex.mode);
       const more = h('p', { class: 'muted small' });
@@ -95,37 +117,39 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
         drawSets();
         el.inputs.at(-columns.length).focus();
       } }, icon('plus'), 'Add set');
+      rows = new Map(ex.sets.map((s, n) => [s, h('div', { class: 'workout-form-set' }, h('span', { class: 'num', 'aria-hidden': 'true' }, n + 1),
+        columns.map((c) => {
+          const input = h('input', { inputmode: c.keys, autocomplete: 'off', enterkeyhint: 'next', value: s[c.key] == null ? '' : typeof s[c.key] === 'string' ? s[c.key] : c.show(s[c.key]), onfocus: (e) => e.target.select(),
+            // Only a number you type is converted, so opening and saving in pounds never shifts what was stored in kilos.
+            // Something that isn't a number stays as the text it is, for Save to point at.
+            oninput: (e) => {
+              ex.auto = false;
+              // A set is counted in reps or in time, and weight goes with both. So reps you type take the place of last time's minutes, and the other way round.
+              if (ex.both && c.key !== 'kg' && !ex.own.has(s)) {
+                ex.own.add(s);
+                if (columns.every((k) => k.key === 'kg' || s[k.key] == null) && (ex.mode === 'sets' || s.reps != null)) { for (const k of COLUMNS[other]) delete s[k.key]; showMore(); }
+              }
+              const v = readNumber(e.target.value);
+              if (v == null) delete s[c.key]; else s[c.key] = Number.isNaN(v) ? e.target.value : c.read(v);
+            } });
+          input.say = () => `${nameOf(ex)}, set ${n + 1}, ${c.say()}`;
+          el.inputs.push(input);
+          return input;
+        }),
+        el.removes[n] = iconButton('close', '', () => {
+          ex.sets.splice(n, 1);
+          ex.auto = false;
+          change();
+          drawSets();
+          (el.removes[Math.min(n, ex.sets.length - 1)] ?? el.add).focus();
+        }))]));
       sets.replaceChildren(
         more,
         ...(ex.sets.length ? [h('div', { class: 'workout-form-set small muted', 'aria-hidden': 'true' }, h('span', {}, 'Set'), columns.map((c) => h('span', {}, c.head())))] : []),
-        ...ex.sets.map((s, n) => h('div', { class: 'workout-form-set' }, h('span', { class: 'num', 'aria-hidden': 'true' }, n + 1),
-          columns.map((c) => {
-            const input = h('input', { inputmode: c.keys, autocomplete: 'off', enterkeyhint: 'next', value: s[c.key] == null ? '' : typeof s[c.key] === 'string' ? s[c.key] : c.show(s[c.key]), onfocus: (e) => e.target.select(),
-              // Only a number you type is converted, so opening and saving in pounds never shifts what was stored in kilos.
-              // Something that isn't a number stays as the text it is, for Save to point at.
-              oninput: (e) => {
-                ex.auto = false;
-                // A set is counted in reps or in time, and weight goes with both. So reps you type take the place of last time's minutes, and the other way round.
-                if (ex.both && c.key !== 'kg' && !ex.own.has(s)) {
-                  ex.own.add(s);
-                  if (columns.every((k) => k.key === 'kg' || s[k.key] == null) && (ex.mode === 'sets' || s.reps != null)) { for (const k of COLUMNS[other]) delete s[k.key]; showMore(); }
-                }
-                const v = readNumber(e.target.value);
-                if (v == null) delete s[c.key]; else s[c.key] = Number.isNaN(v) ? e.target.value : c.read(v);
-              } });
-            input.say = () => `${nameOf(ex)}, set ${n + 1}, ${c.say()}`;
-            el.inputs.push(input);
-            return input;
-          }),
-          el.removes[n] = iconButton('close', '', () => {
-            ex.sets.splice(n, 1);
-            ex.auto = false;
-            change();
-            drawSets();
-            (el.removes[Math.min(n, ex.sets.length - 1)] ?? el.add).focus();
-          }))),
+        ...rows.values(),
         el.add);
       label();
+      moveParts(before, rows);
     };
     const label = () => {
       el.inputs.forEach((x) => x.setAttribute('aria-label', x.say()));
@@ -158,7 +182,7 @@ export function workoutDialog({ today, date = today, workout, copyFrom, exercise
     return h('div', { class: 'workout-form-exercise' },
       h('div', { class: 'stack workout-form-what' },
         h('div', { class: 'field' }, h('label', { for: id }, `Exercise ${i + 1}`), h('div', { class: 'workout-form-name' }, el.name, el.remove), last),
-        h('fieldset', {}, el.legend, modes)),
+        modes),
       sets);
   }
 

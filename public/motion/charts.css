@@ -1,0 +1,22 @@
+/* Motion for charts. The drawing and gliding is done in lib/charts.js. This is what answers when you point at something. */
+.chart-eye { position: absolute; left: 0; top: 40%; pointer-events: none; }
+
+/* These grow and shrink around their own middle. */
+.tip-dot, .chart .dot, .chart .ring { transform-box: fill-box; transform-origin: center; }
+.chart .dot { fill-opacity: .45; transition: transform .3s cubic-bezier(.2, .8, .2, 1), fill-opacity .3s ease; }
+.chart .dot.at { fill-opacity: 1; transform: scale(1.7); transition-duration: .1s; }
+
+/* The crosshair stands up from the axis. */
+.chart .cross { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); opacity: 0; transition: transform .1s ease-in, opacity .1s ease-in; }
+.chart .on .cross { transform: none; opacity: 1; transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
+.chart .ring { fill: var(--card); stroke-width: 2.5; transform: scale(0); transition: transform .1s ease-in; pointer-events: none; }
+.chart .on .ring { transform: none; transition: transform .28s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* The box stands on the point it is about, so that is where it leans and pops from. */
+.tip { left: 0; top: 0; transform-origin: 50% 100%; font-variant-numeric: tabular-nums; }
+
+.chart .bar { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+@media (hover: hover) and (pointer: fine) {
+  .chart .pick .bar { opacity: .38; }
+  .chart .pick .bar.at { opacity: 1; transform: scaleX(1.18); }
+}
