@@ -3,10 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Private fitness tracker that runs on your Mac, with a Claude agent that logs what you tell it.",
-  "engines": { "node": ">=22.13" },
+  "description": "Private fitness tracker with a Claude agent that logs what you tell it. Runs on your Mac, or online on Vercel.",
+  "engines": {
+    "node": ">=22.13 <25"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --test"
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "try-online": "node --disable-warning=ExperimentalWarning stand-ins/site.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.9",
+    "pg": "^8.23.1"
   }
 }

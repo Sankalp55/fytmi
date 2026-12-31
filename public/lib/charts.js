@@ -335,6 +335,10 @@ const tableView = (head, rows) => h('details', { class: 'data' }, h('summary', {
   h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, head.map((t, i) => h('th', { scope: 'col', class: i && 'r' }, t)))),
     h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c, i) => (i ? h('td', { class: 'r' }, c) : h('th', { scope: 'row' }, c)))))))));
 
+/** The line chart somebody tapped, until they tap somewhere else. */
+let tapped = null;
+document.addEventListener('pointerdown', (e) => { if (tapped && !tapped.on.contains(e.target)) { tapped.hide(); tapped = null; } }, { passive: true });
+
 /** The points of a line on the screen, as far as it has come, and its dot on the tip. */
 function drawLine(line, dot, l, s, X, Y) {
   const pts = cut(l.pts, s.a, l.end);
@@ -425,13 +429,14 @@ export function lineChart({ label, series, ref, format, today, height = 260, tab
       tip.show(X(dayOf(d)), Math.min(...rows.map((r) => Y(r.y))), dateFull(d), rows.map((r) => ({ value: format(r.y), name: series.length > 1 ? r.name : '' })));
     };
     const spots = dates.map((d) => X(dayOf(d)));
-    next.addEventListener('pointermove', (e) => {
+    // A finger that taps doesn't move, and lifting it isn't leaving: what it showed stays until you tap somewhere else.
+    for (const type of ['pointerdown', 'pointermove']) next.addEventListener(type, (e) => {
       const x = e.clientX - next.getBoundingClientRect().left;
       let best = 0;
       spots.forEach((s, i) => { if (Math.abs(s - x) < Math.abs(spots[best] - x)) best = i; });
       if (best !== at || !next.classList.contains('on')) show(best);
     });
-    next.addEventListener('pointerleave', tip.hide);
+    next.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip.hide(); else tapped = { on: next, hide: tip.hide }; });
     next.addEventListener('focus', () => { if (next.matches(':focus-visible')) show(at); });
     next.addEventListener('blur', tip.hide);
     next.addEventListener('keydown', (e) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (step) { e.preventDefault(); show(at + step); } });

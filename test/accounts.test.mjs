@@ -229,13 +229,15 @@ describe('two people on one server', () => {
   const people = {};
   const jpeg = (size, fill) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size - 4, fill)]);
   function raw(method, path, { cookie, headers = {}, body } = {}) {
+    const bytes = Buffer.isBuffer(body) || body === undefined ? body : Buffer.from(JSON.stringify(body));
     return new Promise((ok, no) => {
-      const req = request({ host: '127.0.0.1', port: PORT, method, path, agent: false, headers: { host: HOST, 'x-repbook': '1', ...(cookie && { cookie }), ...(body && { 'content-type': 'application/json' }), ...headers } }, (res) => {
+      // Node leaves the length out of a DELETE. Browsers don't, and without it the body would be read as a second request.
+      const req = request({ host: '127.0.0.1', port: PORT, method, path, agent: false, headers: { host: HOST, 'x-repbook': '1', ...(cookie && { cookie }), ...(bytes && { 'content-type': 'application/json', 'content-length': bytes.length }), ...headers } }, (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c)).on('error', no).on('end', () => { const buffer = Buffer.concat(chunks); ok({ status: res.statusCode, headers: res.headers, buffer, text: buffer.toString(), get json() { return JSON.parse(buffer.toString()); } }); });
       });
       req.on('error', no);
-      req.end(Buffer.isBuffer(body) || body === undefined ? body : JSON.stringify(body));
+      req.end(bytes);
     });
   }
   const cookieOf = (r) => r.headers['set-cookie'][0].split(';')[0];

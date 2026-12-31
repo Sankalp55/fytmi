@@ -135,6 +135,7 @@ describe('what Claude is given', () => {
       const { env } = await report();
       for (const k of Object.keys(extra)) assert.equal(env.includes(k), k === 'CLAUDE_CONFIG_DIR', k);
       assert.ok(env.includes('PATH') && env.includes('HOME'));
+      assert.ok(env.includes('CLAUDE_CODE_DISABLE_ATTACHMENTS'), 'or naming a file in a message would hand it to Claude');
     } finally { for (const [k, v] of Object.entries(was)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   });
   test('the context knows today, you, and what is already saved', () => {

@@ -4,11 +4,13 @@
 //   ./fit                              keep talking
 //   ./fit --as you@example.com ...     when more than one person has an account on this Mac
 //   ./fit --password you@example.com   choose a new password, when you forgot yours
+//   ./fit --online --password them@example.com   the same for somebody on your online Fytmi
+//   ./fit --online --agent https://your-fytmi     the agent there answers from this Mac, for you only
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { Store, DATA_ROOT } from './lib/store.mjs';
+import { Store, InputError, DATA_ROOT } from './lib/store.mjs';
 import { Accounts } from './lib/accounts.mjs';
 import { runTurn } from './lib/agent.mjs';
 
@@ -17,15 +19,48 @@ const quit = (message) => { console.error(message); process.exit(1); };
 /** Before the first sign-up there are no accounts, only the log. */
 const accounts = existsSync(join(DATA_ROOT, 'accounts.db')) ? new Accounts(DATA_ROOT) : null;
 
+/** Questions whose answers aren't shown while you type them. Gives them back in order. */
+async function hidden(...questions) {
+  const rl = createInterface({ input: process.stdin, output: new Writable({ write: (c, e, done) => done() }), terminal: Boolean(process.stdin.isTTY) });
+  const typed = [];
+  process.stdout.write(questions[0]);
+  for await (const line of rl) {
+    console.log('');
+    typed.push(line);
+    if (typed.length === questions.length) break;
+    process.stdout.write(questions[typed.length]);
+  }
+  rl.close();
+  return questions.map((q, i) => typed[i] ?? '');
+}
+
+if (args[0] === '--online' && args[1] === '--agent') {
+  const trouble = await (await import('./lib/connect.mjs')).connect(args.slice(2));
+  if (trouble) console.error(trouble);
+  process.exit(trouble ? 1 : 0);
+}
+if (args[0] === '--online') {
+  if (args[1] !== '--password' || !args[2]) quit('Say what: ./fit --online --agent https://your-fytmi, or ./fit --online --password them@example.com');
+  const email = args[2];
+  const [address, typed] = await hidden('The address of the online database (in Neon: Connect, then copy it). It isn’t shown here: ', `New password for ${email}: `);
+  const url = /postgres(?:ql)?:\/\/[^\s'"]+/.exec(address)?.[0] ?? quit('That isn’t the address of a database. It starts with postgresql://');
+  let db;
+  try {
+    const [{ openDatabase }, { OnlineAccounts }] = await Promise.all([import('./lib/online/db.mjs'), import('./lib/online/accounts.mjs')]);
+    db = openDatabase(url);
+    await new OnlineAccounts(db, { invite: '' }).setPassword(email, typed);
+    console.log('Done. Give them the new password. Everywhere they were logged in, they have been logged out. They can choose their own in Settings.');
+  } catch (e) {
+    process.exitCode = 1;
+    console.error(e.code === 'ERR_MODULE_NOT_FOUND' ? 'This needs a few packages first. Run this in the Fytmi folder: npm install' : e instanceof InputError ? e.message : `That didn’t work: ${e.message}`);
+  }
+  await db?.close();
+  process.exit();
+}
 if (args[0] === '--password') {
   const email = args[1] ?? quit('Say whose: ./fit --password you@example.com');
   if (!accounts) quit('There are no accounts on this Mac yet.');
-  // What you type isn't shown.
-  const rl = createInterface({ input: process.stdin, output: new Writable({ write: (c, e, done) => done() }), terminal: Boolean(process.stdin.isTTY) });
-  process.stdout.write(`New password for ${email}: `);
-  const typed = await new Promise((ok) => { rl.once('line', ok); rl.once('close', () => ok('')); });
-  rl.close();
-  console.log('');
+  const [typed] = await hidden(`New password for ${email}: `);
   try { await accounts.setPassword(email, typed); } catch (e) { quit(e.message); }
   console.log('Done. Log in with the new password. Everywhere you were logged in, you have been logged out.');
   process.exit(0);
@@ -70,7 +105,7 @@ async function say(text) {
 }
 
 if (['--help', '-h'].includes(args[0])) {
-  console.log('fit "what you did"            save something or ask a question\nfit                            start a conversation (type undo or quit any time)\nfit --as you@example.com ...   when more than one person has an account on this Mac\nfit --password you@example.com choose a new password');
+  console.log('fit "what you did"            save something or ask a question\nfit                            start a conversation (type undo or quit any time)\nfit --as you@example.com ...   when more than one person has an account on this Mac\nfit --password you@example.com choose a new password\nfit --online --password them@example.com   the same on your online Fytmi\nfit --online --agent https://your-fytmi    let the agent there answer from this Mac, for you only\nfit --online --agent stop                  end that');
   process.exit(0);
 }
 const store = new Store(join(DATA_ROOT, folder(), 'mine'));

@@ -277,7 +277,7 @@ function eaten(day, before, foods, ctx) {
       h('div', { class: 'row' },
         before.length > 0 && h('button', { type: 'button', class: 'btn', onclick: () => copyFood(before, date, fromName) }, isToday ? 'Copy yesterday’s food' : `Copy food from ${fromName}`),
         h('button', { type: 'button', class: 'btn main-action', onclick: () => add(nextSlot()) }, 'Add food'))),
-    !day.meals.length && h('p', { class: 'empty' }, 'Nothing here yet. Say what you ate, and the agent works out the calories and protein.'),
+    !day.meals.length && h('p', { class: 'empty' }, ctx.tell ? 'Nothing here yet. Say what you ate, and the agent works out the calories and protein.' : 'Nothing here yet.'),
     log);
 }
 

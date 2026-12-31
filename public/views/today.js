@@ -71,7 +71,7 @@ export default {
         h('section', { class: 'card is-training' }, cardHead('Training', { href: '/workouts', action: roundButton('plus', day.workouts.length ? 'Add another workout' : 'Add workout', () => workoutDialog({ today, exercises: training.exercises, names: [...new Set(training.workouts.map((w) => w.name))] })) }),
           day.workouts.length
             ? day.workouts.map((w) => h('div', { class: 'stack-s' }, h('div', { class: 'big' }, w.name), w.exercises.slice(0, 5).map((e) => h('div', { class: 'pair' }, h('span', {}, e.name), h('span', { class: 'muted num' }, setsText(e.sets))))))
-            : [h('div', { class: 'big' }, 'Not yet'), h('p', { class: 'muted' }, lastWorkout ? `Last time: ${lastWorkout.name}, ${dateLong(lastWorkout.date)}` : 'Add your first workout, or just tell the agent what you did.')])),
+            : [h('div', { class: 'big' }, 'Not yet'), h('p', { class: 'muted' }, lastWorkout ? `Last time: ${lastWorkout.name}, ${dateLong(lastWorkout.date)}` : ctx.tell ? 'Add your first workout, or just tell the agent what you did.' : 'Add your first workout.')])),
 
       h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { class: 'tag', style: { '--icon': 'var(--i-calendar)' } }, 'This week'),
         h('span', { class: 'muted' }, `Trained ${day.week.filter((d) => d.trained).length} of ${goal.workouts_per_week} days`)),

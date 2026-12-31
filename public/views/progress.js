@@ -231,7 +231,7 @@ export default {
     }
     const lines = reportLines(d);
     return h('div', { class: 'view' },
-      h('div', { class: 'page-head' }, h('h1', {}, 'Progress'), h('button', { type: 'button', class: 'btn main-action', onclick: () => ctx.ask(REVIEW) }, labelled('sparkle', 'Weekly review'))),
+      h('div', { class: 'page-head' }, h('h1', {}, 'Progress'), h('button', { type: 'button', class: 'btn main-action asks-agent', onclick: () => ctx.ask(REVIEW) }, labelled('sparkle', 'Weekly review'))),
       h('div', { class: 'prog-sheet' },
         verdict(d),
         part('is-me', 'Last 4 full weeks', p(`${dateShort(lines.from, today)} to ${dateShort(lines.to, today)}`),

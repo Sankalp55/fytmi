@@ -1,5 +1,5 @@
 // Frame, navigation and live updates. Each screen is a file in views/ with title, load(ctx) and render(data, ctx).
-import { h, api, icon, logo, logOut, setAccount, setUnits, setLog, toast, youSaved } from './lib/ui.js';
+import { h, api, icon, logo, logOut, online, setAccount, setUnits, setLog, tellZone, toast, youSaved } from './lib/ui.js';
 import { createAgent } from './agent.js';
 import { snapshot, setMoment, enter, settle, hold, holdLeft, moveMarker } from './lib/motion.js';
 import { pullUps } from './lib/lifter.js';
@@ -31,13 +31,18 @@ lens(agent.opener);
 let state = null;
 let job = 0;
 let drawn = ''; // what the screen shows now
+let seen = null; // which version of the log that was
 let place = null; // which menu item it is
 let shown = null; // and which screen
 
+/** Online the agent answers from somebody's own Mac. Whoever hasn't connected one doesn't get a chat that can't answer. */
+const alone = () => { document.body.toggleAttribute('data-alone', Boolean(online && !state.agent.available)); };
 const ctx = (fresh) => ({ state, fresh, params: new URLSearchParams(location.search), go, refresh, ask: agent.ask, tell: state.agent.available ? agent.tell : null });
 
 function go(to, { replace } = {}) {
   history[replace ? 'replaceState' : 'pushState']({ from: cameFrom }, '', to);
+  const spot = NAV.findIndex(([href]) => href === location.pathname);
+  if (online && spot >= 0) dress(() => light(spot)); // the screen itself can take a moment, and a tap that shows nothing seems missed
   return show({ fresh: true, move: !replace });
 }
 
@@ -80,6 +85,8 @@ async function show({ fresh = false, move = false, ifNew = false } = {}) {
       agent.load({ again: true }).catch(() => {}); // each Undo belongs to the log it was drawn for
     }
     state = next;
+    alone();
+    seen = next.version;
     setAccount(state.account.id);
     who.textContent = state.account.name || state.account.email;
     who.title = state.account.email;
@@ -91,7 +98,7 @@ async function show({ fresh = false, move = false, ifNew = false } = {}) {
     const c = ctx(fresh);
     const data = await view.load(c);
     if (mine !== job) return;
-    const now = JSON.stringify([{ ...next, agent: { ...next.agent, busy: null } }, data]); // the agent being done changes nothing on the screen
+    const now = JSON.stringify([{ ...next, version: null, agent: { ...next.agent, busy: null } }, data]); // the agent being done changes nothing on the screen
     if (ifNew && now === drawn) return;
     drawn = now;
     const held = !fresh && stops().find((el) => el === document.activeElement);
@@ -127,6 +134,7 @@ async function show({ fresh = false, move = false, ifNew = false } = {}) {
     document.body.style.setProperty('--screen', spot); // the wall behind the glass moves on a little
   } catch (e) {
     if (mine !== job) return;
+    seen = ''; // so it is drawn as soon as there is an answer again
     if (e.out) { drawn = ''; return; } // it says so itself, and what you typed stays
     if (fresh || !main.children.length) { drawn = ''; main.replaceChildren(h('div', { class: 'view' }, h('h1', {}, 'This page didn’t load'), h('p', {}, e.message), h('div', {}, h('button', { class: 'btn', onclick: () => show({ fresh: true }) }, 'Try again')))); }
     else toast(e.message);
@@ -158,7 +166,7 @@ brand.parentElement.addEventListener('pointerenter', () => pullUps(brand));
 
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="/"]');
-  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download')) return;
+  if (!a || a.target || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download')) return;
   e.preventDefault();
   go(a.getAttribute('href'));
 });
@@ -180,9 +188,38 @@ function listen() {
   events.onerror = () => { dropped = true; if (stream.readyState === EventSource.CLOSED && stream === events) show({ ifNew: true }); };
   events.onopen = () => { if (dropped) { dropped = false; update({ ifNew: true }); } };
 }
-document.addEventListener('visibilitychange', listen);
-addEventListener('logged-in', () => { listen(); refresh(); }); // again, after being logged out in the middle of typing
-listen();
+
+/* Online, a connection that stays open would use up the site's allowance. The page asks now and then instead, only while you are looking,
+   and it stops when you haven't touched it for a while, so the database can go to sleep. */
+const EVERY = 30000;
+const IDLE = 5 * 60000;
+let timer = null;
+let asking = false;
+let touched = Date.now();
+async function look() {
+  clearTimeout(timer);
+  if (document.hidden || asking || Date.now() - touched > IDLE) return;
+  asking = true;
+  try {
+    const { version } = await api('GET', '/api/version'); // a login that ended is dealt with in there
+    if (seen !== null && version !== seen) { seen = version; update({ ifNew: true }); }
+  } catch { /* no connection: next time */ } finally { asking = false; }
+  timer = setTimeout(look, EVERY);
+}
+if (online) {
+  tellZone();
+  const back = () => { if (document.hidden) return; tellZone(); touched = Date.now(); look(); };
+  document.addEventListener('visibilitychange', back);
+  for (const type of ['focus', 'online']) addEventListener(type, back);
+  for (const type of ['pointerdown', 'keydown', 'scroll']) addEventListener(type, () => { const slept = Date.now() - touched > IDLE; touched = Date.now(); if (slept) look(); }, { passive: true, capture: true });
+  addEventListener('saved', () => update({ ifNew: true }));
+  addEventListener('logged-in', () => { look(); refresh(); });
+  timer = setTimeout(look, EVERY);
+} else {
+  document.addEventListener('visibilitychange', listen);
+  addEventListener('logged-in', () => { listen(); refresh(); }); // again, after being logged out in the middle of typing
+  listen();
+}
 
 startEffects();
 show({ fresh: true });

@@ -1,5 +1,5 @@
 // The agent panel: write anything, watch it get saved, undo it if it's wrong.
-import { h, api, headers, stillYours, logName, icon, iconButton, undo, toast, confirmDialog } from './lib/ui.js';
+import { h, api, headers, stillYours, logName, icon, iconButton, undo, toast, confirmDialog, online, unreachable } from './lib/ui.js';
 import { preparePhoto, savePhoto } from './lib/photo.js';
 import { play, after, still, EASE, fly, chalk, hold, thud } from './lib/motion.js';
 import { lifter } from './lib/lifter.js';
@@ -259,9 +259,15 @@ export function createAgent({ changed }) {
     greeted = true;
     all.forEach((b, i) => play(b, [{ transform: 'translateX(120px)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none' }], { ms: 520, delay: 160 + i * 120, ease: EASE.land }));
   }
+  let back = null; // what went back into the box because its answer never came: {text, photo, once}
   async function load({ again = false } = {}) {
     if (busy) return;
     const next = await api('GET', '/api/messages');
+    // It had arrived after all, so it is in the conversation and needn't be sent again.
+    if (back && next.some((m) => m.turn === back.once)) {
+      if (input.value.trim() === back.text) { input.value = ''; fit(); if (photo === back.photo) setPhoto(null); }
+      back = null;
+    }
     if (!again && lines.firstChild && JSON.stringify(next) === JSON.stringify(messages)) return; // a redraw would lose the focus and any text you selected
     messages = next;
     draw();
@@ -273,15 +279,29 @@ export function createAgent({ changed }) {
     attached.hidden = !p;
     attached.replaceChildren(...(p ? [h('img', { src: p.url, alt: '' }), h('span', {}, 'Photo attached'), iconButton('close', 'Remove photo', () => setPhoto(null))] : []));
   }
+  let picking = null; // a photo that is still being made smaller
   file.addEventListener('change', async () => {
     const f = file.files[0];
     file.value = '';
     if (!f) return;
-    try { setPhoto(await preparePhoto(f)); input.focus(); } catch (e) { toast(e.message); }
+    const job = preparePhoto(f);
+    picking = job;
+    attached.hidden = false;
+    attached.replaceChildren(h('span', {}, 'Getting your photo ready…'));
+    try {
+      const p = await job;
+      if (picking !== job) return; // you chose another one meanwhile
+      picking = null;
+      setPhoto(p);
+      input.focus();
+    } catch (e) {
+      if (picking === job) { picking = null; setPhoto(photo); }
+      toast(e.message);
+    }
   });
 
   function fit() { input.style.height = 'auto'; input.style.height = `${Math.min(180, input.scrollHeight)}px`; }
-  input.addEventListener('input', fit);
+  input.addEventListener('input', () => { back = null; fit(); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) form.requestSubmit(); } });
 
   /* ---- while the box is empty, what you could say slides by in it, once. It is a picture: the real placeholder stays ---- */
@@ -443,9 +463,11 @@ export function createAgent({ changed }) {
     };
   }
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) { api('POST', '/api/chat/stop').catch(() => {}); return; }
+    while (picking) if (!await picking.then(() => true, () => false)) return; // a message doesn't leave without its photo
+    if (busy) return; // sent twice while it waited
     const text = input.value.trim();
     if (!text && !photo) { input.focus(); return; }
     say(text, { typed: true });
@@ -454,8 +476,10 @@ export function createAgent({ changed }) {
   async function say(text, { typed = false } = {}) {
     setBusy(true);
     const sent = typed ? photo : null;
+    const once = back?.text === text && back.photo === sent ? back.once : crypto.randomUUID(); // the same message sent again has the same number
     let photoId = null;
     try { if (sent) photoId = (await savePhoto(sent, { kind: 'chat' })).id; } catch (err) { setBusy(false); toast(err.message); return; }
+    back = null;
     const box = input.getBoundingClientRect();
     const from = { x: box.x + 14, y: box.y + 13 - input.scrollTop };
     if (typed && !still()) { form.classList.add('wishing'); setTimeout(rest, 200); } // the placeholder waits until the words have left
@@ -481,19 +505,23 @@ export function createAgent({ changed }) {
     else play(said, [{ transform: 'translateX(-90px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none' }], { ms: 480, delay: 160, ease: EASE.land }); // from the form you typed it in
     let words = '';
     let finished = null;
+    let accepted = false; // the server has the message and is answering
+    let heard = false; // it said so, whatever came after
     const onEvent = (ev) => {
       if (ev.type === 'text') reply.say(words += ev.text);
       if (ev.type === 'working') { reply.step(ev.label); if (!pegs) hold(900, 'agent'); } // what it saves can reach the screen before its receipt gets here
       if (ev.type === 'saved') { kept.push(ev.change); reply.save(ev.change); }
       if (ev.type === 'done') finished = ev.message;
-      if (ev.type === 'error') throw new Error(ev.error);
+      if (ev.type === 'error') { accepted = false; throw new Error(ev.error); }
     };
     const finish = (m) => { reply.finish(m); messages.push(m); looks.set(reply.el, lookOf(m)); };
     /** Puts the message back when it got no answer, unless you are already writing the next one. */
     const giveBack = () => { if (input.value.trim()) return; input.value = text; fit(); if (sent && !photo) setPhoto(sent); };
     try {
-      const res = await fetch('/api/chat', { method: 'POST', headers: { ...headers(), 'content-type': 'application/json' }, body: JSON.stringify({ text, photo: photoId }) });
-      if (!res.ok) { const data = await res.json(); await stillYours(res, data); throw new Error(data.error); }
+      const res = await fetch('/api/chat', { method: 'POST', headers: { ...headers(), ...(online && { 'x-fytmi-once': once }), 'content-type': 'application/json' }, body: JSON.stringify({ text, photo: photoId }) });
+      if (!res.ok) { const data = await res.json().catch(() => ({})); if (data.ended) giveBack(); await stillYours(res, data); throw new Error(data.error || 'Something went wrong. Try again.'); }
+      accepted = heard = true;
+      await stillYours(res); // logged in again in another tab: the note about it goes
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = '';
       for (;;) {
@@ -508,8 +536,14 @@ export function createAgent({ changed }) {
       finish(finished);
       if (finished.failed && !finished.changes?.length) giveBack();
     } catch (err) {
-      finish({ role: 'agent', text: err instanceof TypeError ? 'Fytmi isn’t running. Start it again, then reload this page.' : err.message, failed: 1, changes: kept });
-      if (!kept.length) giveBack();
+      const lost = err instanceof TypeError; // the browser's own word for a connection that broke
+      // Online it goes on without this page, for example when a phone locks. Sending the message again could then save it twice.
+      const goesOn = online && accepted;
+      finish({ role: 'agent', text: !lost ? err.message : goesOn ? 'The connection dropped. The agent may still be answering: what it saves shows up here in a moment.' : unreachable(online ? 'try again' : 'reload this page'), failed: 1, changes: kept });
+      if (!kept.length && !goesOn) giveBack();
+      // It may have arrived all the same, now or the time before. Then its number brings back the answer, instead of doing it again.
+      if (online && !heard && input.value.trim() === text) back = { text, photo: sent, once };
+      if (goesOn || back || (online && lost)) for (const s of [6, 20, 60]) setTimeout(() => { load().catch(() => {}); changed(); }, s * 1000);
     } finally {
       live = null;
       setBusy(false);

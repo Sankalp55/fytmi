@@ -1,4 +1,4 @@
-import { h, api, field, choices, formDialog, confirmDialog, icon, iconButton, labelled, weight, weightNumber, dateShort, dateFull, daysBetween } from '../lib/ui.js';
+import { h, api, field, choices, formDialog, confirmDialog, icon, iconButton, labelled, weight, weightNumber, dateShort, dateFull, daysBetween, online, told, unreachable } from '../lib/ui.js';
 import { preparePhoto, savePhoto } from '../lib/photo.js';
 import { EASE, moment, play, still, whenSeen, after } from '../lib/motion.js';
 
@@ -42,7 +42,7 @@ export default {
     const add = () => h('button', { type: 'button', class: 'btn main-action', onclick: () => addDialog(ctx.state.today) }, labelled('plus', 'Add photos'));
     // On a phone Photos is a step past Body, so there it has a way back.
     const title = [h('a', { class: 'icon-btn photos-back', href: '/body', 'aria-label': 'Back to Body' }, icon('left')), h('h1', {}, 'Photos')];
-    const note = h('p', { class: 'muted small photos-note' }, 'Your photos stay on this Mac unless you ask the agent to look at one.');
+    const note = h('p', { class: 'muted small photos-note' }, online ? `Nobody else who logs in can see your photos.${ctx.state.agent.available ? ' The agent sees one only if you ask it to look.' : ''}` : 'Your photos stay on this Mac unless you ask the agent to look at one.');
     if (!photos.length) {
       return h('div', { class: 'view photos' }, h('div', { class: 'page-head' }, title),
         h('section', { class: 'card photos-empty', 'aria-label': 'Your first photo' },
@@ -308,7 +308,7 @@ function lens(box, big, p) {
 }
 
 function photoDialog(p, today) {
-  const remove = h('button', { type: 'button', class: 'btn danger photos-delete', onclick: () => confirmDialog('Delete this photo?', `${called(p)}. It will be removed from this Mac for good, and you can’t undo that.`, 'Delete photo', async () => {
+  const remove = h('button', { type: 'button', class: 'btn danger photos-delete', onclick: () => confirmDialog('Delete this photo?', `${called(p)}. It will be deleted for good, and you can’t undo that.`, 'Delete photo', async () => {
     const r = await api('DELETE', `/api/photos/${p.id}`);
     stay(); // it's gone, so there is nothing to go back to
     d.close();
@@ -344,9 +344,9 @@ function checkDate(date, today) {
 }
 
 /* ---- adding ---- */
-const isPhoto = (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name);
+const isPhoto = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
 /** The browser's own network errors say "Failed to fetch"; ours already say what to do. */
-const plain = (e) => (e instanceof TypeError ? 'Fytmi isn’t running. Start it again, then try once more.' : e.message || 'That didn’t work. Try again.');
+const plain = (e) => (e instanceof TypeError ? unreachable('try once more') : e.message || 'That didn’t work. Try again.');
 
 function addDialog(today) {
   const items = new Set(); // {key, file, li, p?, problem?, state: 'waiting' | 'ready' | 'failed'}
@@ -465,7 +465,7 @@ function addDialog(today) {
             drop(i);
           } catch (e) { i.problem.textContent = plain(e); i.problem.hidden = false; }
         }
-      } finally { saving = false; if (!closed) update(); }
+      } finally { saving = false; if (saved) told(); if (!closed) update(); }
       if (closed) return saved ? { label: `${count(saved, 'photo')} added` } : null;
       if (saved < ready.length) throw new Error(`${saved ? `${count(saved, 'photo')} added. ` : ''}${ready.length - saved === 1 ? '1 photo wasn’t added. Try again, or leave it out.' : `${ready.length - saved} photos weren’t added. Try again, or leave them out.`}`);
       return { label: `${count(saved, 'photo')} added` };

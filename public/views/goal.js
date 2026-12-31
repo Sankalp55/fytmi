@@ -1,5 +1,5 @@
 // Goal and me. Until there is a goal this is also the first screen: it asks what you want and works out your food for each day.
-import { h, api, addDays, cardHead, choices, dateFull, dateShort, field, formDialog, labelled, logOut, number, readNumber as parse, roundButton, toast, weightNumber, wrong } from '../lib/ui.js';
+import { h, api, addDays, cardHead, choices, dateFull, dateShort, field, formDialog, labelled, logOut, number, readNumber as parse, roundButton, toast, weightNumber, wrong, online } from '../lib/ui.js';
 import { barbell } from '../lib/charts.js';
 import { weightDialog } from '../lib/forms.js';
 import { goalEnds, goalTitle, goalWords } from '../lib/words.js';
@@ -549,7 +549,8 @@ const closeUp = (el, gap = 0) => queueMicrotask(() => {
 });
 /** What was in the list at the last draw. What is gone since then is drawn once more, and closes up. */
 let knew = [];
-function factsCard(facts) {
+/** `none` is when nobody answers, so there is no agent to speak of. */
+function factsCard(facts, none) {
   const left = moment() === 'change' ? knew.filter((f) => !facts.some((x) => x.id === f.id)) : [];
   // In the order they had, so each one closes where it was.
   const all = left.length ? [...knew.filter((f) => left.includes(f) || facts.some((x) => x.id === f.id)).map((f) => facts.find((x) => x.id === f.id) ?? f), ...facts.filter((f) => !knew.some((x) => x.id === f.id))] : facts;
@@ -565,9 +566,9 @@ function factsCard(facts) {
     return el;
   };
   return h('section', { class: 'card goal-facts', 'aria-labelledby': 'facts-title' },
-    h('div', {}, cardHead('What the agent knows', { id: 'facts-title', picture: 'sparkle', action: roundButton('plus', 'Add something about you', () => factDialog()) }), h('p', { class: 'muted small' }, 'It reads this every time you write to it.')),
+    h('div', {}, cardHead(none ? 'About you' : 'What the agent knows', { id: 'facts-title', picture: 'sparkle', action: roundButton('plus', 'Add something about you', () => factDialog()) }), !none && h('p', { class: 'muted small' }, 'It reads this every time you write to it.')),
     TOPICS.map(([topic, name]) => [topic, name, all.filter((f) => f.topic === topic)]).filter(([, , list]) => list.length).map((g) => group(...g)),
-    !facts.length && h('p', { class: 'empty' }, 'Nothing yet. Add an injury, food you avoid or when you train, or just tell the agent.'));
+    !facts.length && h('p', { class: 'empty' }, `Nothing yet. Add an injury, food you avoid or when you train${none ? '' : ', or just tell the agent'}.`));
 }
 
 function passwordDialog({ email }) {
@@ -585,6 +586,22 @@ function passwordDialog({ email }) {
   });
 }
 
+function deleteDialog({ email }) {
+  formDialog('Delete my account', [
+    h('p', {}, 'This deletes your log, your photos and your login for good, and nobody can bring them back. If you want to keep your log, download it first.'),
+    h('input', { type: 'text', name: 'username', autocomplete: 'username', value: email, hidden: true }),
+    h('div', { class: 'fields rows' }, field('Your password', { type: 'password', name: 'password', required: true, autocomplete: 'current-password', placeholder: 'Required' }))], {
+    action: 'Delete',
+    danger: true,
+    submit: async (v, form) => {
+      await api('DELETE', '/api/account', { password: form.elements.password.value });
+      document.body.hidden = true;
+      location.replace('/login');
+      return new Promise(() => {}); // nothing of it is shown again
+    },
+  });
+}
+
 function settings(ctx) {
   const { account, agent, dataFolder, mode } = ctx.state;
   /** Rows in one white block, with its name above and what there is to say about it below, as in Settings on an iPhone. */
@@ -592,19 +609,23 @@ function settings(ctx) {
   const fact = (name, value) => h('div', { class: 'set-row' }, h('span', {}, name), h('span', { class: 'muted' }, value));
   const press = (name, onclick, kind = '') => h('button', { type: 'button', class: `set-row ${kind}`, onclick }, name);
   const setModel = async (model) => { try { await api('PUT', '/api/model', { model }); toast(`The agent now uses ${MODELS[model]?.[0] ?? model}`); } catch (e) { toast(e.message); ctx.refresh(); } };
-  const sent = 'When you write to the agent, your message, any photo you attach and the parts of your log it needs go to Claude to be answered. Everything else stays on this Mac.';
+  const sent = `When you write to the agent, your message, any photo you attach and the parts of your log it needs go to Claude${online ? `${agent.mac ? ', through your Mac' : ', made by Anthropic'}, to be answered. Nothing else is sent there.` : ' to be answered. Everything else stays on this Mac.'}`;
   return h('section', { class: 'goal-settings', 'aria-labelledby': 'settings-title' }, h('h2', { id: 'settings-title', class: 'over' }, 'Settings'),
     h('div', { class: 'set-columns' },
       h('div', { class: 'set-column' },
         group('Account', [fact('Email', account.email), press('Change password', () => passwordDialog(account), 'chev'), press('Log out', () => logOut().catch((e) => toast(e.message)), 'bad')],
           'Other people who log in here see only their own log.'),
-        group('Your data', [fact('Saved in', h('code', {}, dataFolder)), h('a', { class: 'set-row act', href: '/api/export', download: true }, 'Download my data')],
+        group('Your data', [!online && fact('Saved in', h('code', {}, dataFolder)), h('a', { class: 'set-row act', href: '/api/export', download: true }, 'Download my data'), online && press('Delete my account', () => deleteDialog(account), 'bad')],
+          online && 'Your log is in this site’s online database and your photos are in its private photo storage. Whoever runs the site looks after both.',
           'The download is one file with everything except the photo files.'),
         group('Example data', press(mode === 'example' ? 'Go to my own log' : 'Look around with example data', () => lookAround(ctx, mode === 'example' ? 'mine' : 'example').catch((e) => toast(e.message)), 'act'),
           mode === 'example' ? 'You’re looking at a made-up person’s log. Yours is kept apart from it.' : 'Twelve weeks from a made-up person, so you can see what each screen looks like. Your own log stays as it is.')),
-      agent.available
+      online && !agent.mac ? group('Agent', [fact('Answers with', agent.name), fact('Messages', agent.daily ? `Up to ${agent.daily} a day` : 'Switched off here')], sent) : agent.available
         ? group('Agent', h('div', { class: 'goal-options' }, choices(h('span', { class: 'sr' }, 'Which Claude model answers'), 'model', agent.models.map((m) => (MODELS[m] ? explained([m, ...MODELS[m]]) : [m, m])), agent.model, setModel)),
-          'The Claude model that answers you. It runs on Claude Code on this Mac, with the account you’re signed in to there.', sent)
+          online ? 'The Claude model that answers you. It runs on your Mac, with the Claude account you’re signed in to there, so your Mac has to be on, awake and online. A new password for Fytmi disconnects it.'
+            : 'The Claude model that answers you. It runs on Claude Code on this Mac, with the account you’re signed in to there.', sent)
+        : online ? group('Agent', h('div', { class: 'set-off' }, h('p', {}, 'The agent answers from your own Mac, with the Claude you’re signed in to there, and no Mac is connected yet. Everything else works without it. To connect yours:'),
+          h('ol', { class: 'goal-steps' }, h('li', {}, 'Install Claude Code from ', h('a', { href: 'https://claude.com/claude-code', target: '_blank', rel: 'noreferrer' }, 'claude.com/claude-code'), ', type ', h('code', {}, 'claude'), ' in Terminal and sign in.'), h('li', {}, 'On that Mac you also need the Fytmi folder (ask whoever runs this site) and Node.js 22.13 or newer, from ', h('a', { href: 'https://nodejs.org', target: '_blank', rel: 'noreferrer' }, 'nodejs.org'), '.'), h('li', {}, 'In Terminal, type ', h('code', {}, 'cd'), ' and a space, drag the Fytmi folder into the window and press Return. Then run ', h('code', {}, h('span', { class: 'whole' }, './fit --online --agent'), ` ${location.origin}`), '.'), h('li', {}, 'Come back to this page.'))), sent)
         : group('Agent', h('div', { class: 'set-off' }, h('p', {}, 'The agent can’t answer yet, because Claude Code isn’t on this Mac. Everything else works without it. To turn it on:'),
           h('ol', { class: 'goal-steps' }, h('li', {}, 'Install Claude Code from ', h('a', { href: 'https://claude.com/claude-code', target: '_blank', rel: 'noreferrer' }, 'claude.com/claude-code'), '.'), h('li', {}, 'Open Terminal, type ', h('code', {}, 'claude'), ' and sign in.'), h('li', {}, 'Reload this page.'))), sent)));
 }
@@ -624,12 +645,12 @@ export default {
         setupPage(data, ctx),
         (!more || agent.available) && h('div', { class: 'row goal-instead' }, !more && h('button', { type: 'button', class: 'btn quiet', onclick: () => lookAround(ctx, 'example').catch((e) => toast(e.message)) }, 'Look around with example data'),
           agent.available && h('button', { type: 'button', class: 'btn quiet', onclick: () => ctx.ask('I want to ') }, 'Tell the agent instead')),
-        more && [factsCard(data.facts), settings(ctx)]);
+        more && [factsCard(data.facts, online && !agent.available), settings(ctx)]);
     }
     return h('div', { class: 'view' },
       h('div', { class: 'page-head' }, h('h1', {}, 'Goal and me'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => newGoalDialog(data, ctx) }, labelled('plus', 'New goal')), h('button', { class: 'btn main-action', onclick: () => changeGoalDialog(data, ctx) }, labelled('edit', 'Edit goal')))),
       goalCard(data, ctx),
-      h('div', { class: 'goal-you' }, aboutCard(ctx), factsCard(data.facts)),
+      h('div', { class: 'goal-you' }, aboutCard(ctx), factsCard(data.facts, online && !agent.available)),
       settings(ctx));
   },
 };

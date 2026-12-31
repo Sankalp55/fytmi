@@ -21,6 +21,16 @@ export function h(tag, props, ...children) {
 }
 
 /* ---- talking to the server ---- */
+/** True on the web, false on your own Mac. The server says so in the page itself. */
+export const online = document.documentElement.hasAttribute('data-online');
+export const unreachable = (then) => (online ? `Can’t reach Fytmi. Check your internet, then ${then}.` : `Fytmi isn’t running. Start it again, then ${then}.`);
+/** Which day it is depends on where you are, and an online server can't see that. */
+export function tellZone() {
+  const zone = online && Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zone) document.cookie = `fytmi_zone=${encodeURIComponent(zone)}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+}
+/** On a Mac the server tells the page that something changed. Online nobody does, so a save says it itself, after what was waiting for it has gone on. */
+export const told = () => { if (online) setTimeout(() => dispatchEvent(new Event('saved'))); };
 let log = null; // 'mine' or 'example': the log this page is showing
 export const setLog = (name) => { log = name; };
 export const logName = () => log;
@@ -62,15 +72,33 @@ export async function logOut() {
 let saved = false;
 /** True once after you saved something yourself, so that the screen shows it at once. */
 export const youSaved = () => { const was = saved; saved = false; return was; };
+/* On a bad connection something can be saved without this page hearing of it. Sending it again must not save it twice, so everything new goes out with
+   a number, and the same thing sent again gets the same one: as long as its form is still open, or for two minutes when it had none. */
+const unsure = new Map(); // what was sent without an answer → {once, at, form}
+function numberFor(what) {
+  const was = unsure.get(what);
+  return was && (was.form ? was.form.open : Date.now() - was.at < 120000) ? was.once : crypto.randomUUID();
+}
 export async function api(method, path, body) {
   let res;
   if (method !== 'GET' && !/preview|chat/.test(path)) saved = true;
+  const what = online && method === 'POST' && !/preview|chat/.test(path) && `${log} ${path} ${JSON.stringify(body)}`;
+  const once = what && numberFor(what);
+  const began = Date.now();
+  const doubt = () => { if (what) unsure.set(what, { once, at: Date.now(), form: document.querySelector('dialog[open]') }); };
   try {
-    res = await fetch(path, { method, headers: { ...headers(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  } catch { throw Object.assign(new Error('Fytmi isn’t running. Start it again, then reload this page.'), { offline: true }); }
-  const data = await res.json().catch(() => ({}));
+    res = await fetch(path, { method, headers: { ...headers(), ...(once && { 'x-fytmi-once': once }), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  } catch { doubt(); throw Object.assign(new Error(unreachable(online ? 'try again' : 'reload this page')), { offline: true }); }
+  let whole = true;
+  const data = await res.json().catch(() => { whole = false; return {}; });
+  // Any other no, such as being logged out in between, says nothing about whether it was saved the time before.
+  if (what && whole && (res.ok || res.status === 400)) unsure.delete(what); else doubt();
+  // The screen now shows whether it was saved, so pressing again means one more.
+  if (path === '/api/state' && res.ok && whole) for (const [k, u] of unsure) if (!u.form && u.at < began) unsure.delete(k);
   await stillYours(res, data);
+  if (res.ok && !whole) throw Object.assign(new Error(unreachable('try again')), { offline: true }); // it broke off half way
   if (!res.ok) throw wrong(data.field, data.error || 'Something went wrong. Try again.');
+  if (method !== 'GET' && !/preview|chat|logout|password|mode|account/.test(path)) told();
   return data;
 }
 
@@ -121,7 +149,7 @@ export async function undo(change, from = log) {
     toast(list.length > 1 ? `Undone: ${list.length} changes` : gone.test(last.label) ? `Brought back: ${last.label.replace(gone, '')}` : `Undone: ${last.label}`);
     return true;
   } catch (e) {
-    if (e.offline) toast('Fytmi isn’t running. Start it again, then press Undo.', { change: left, deleted: true, stay: true });
+    if (e.offline) toast(unreachable('press Undo'), { change: left, deleted: true, stay: true });
     else toast(e.message);
     return false;
   }
@@ -229,12 +257,12 @@ const shield = () => { const el = h('div', { class: 'shield' }); document.body.a
 /**
  * A form in a dialog, with its button at the top right, where it is always in reach. `submit` gets the values and does the saving;
  * the dialog closes when it succeeds and shows the problem when it doesn't. Returning {label, change} shows a message with Undo.
- * With `alert` it is a question instead, with its two answers under it.
+ * With `alert` it is a question instead, with its two answers under it. `danger` makes the button red.
  */
-export function formDialog(title, content, { action = 'Save', submit, remove, wide, alert }) {
+export function formDialog(title, content, { action = 'Save', submit, remove, wide, alert, danger = alert }) {
   const problem = h('p', { class: 'error', role: 'alert', hidden: true });
   const id = `d${++ids}form`;
-  const button = h('button', { class: `btn main-action${alert ? ' danger' : ''}`, form: id }, action);
+  const button = h('button', { class: `btn main-action${danger ? ' danger' : ''}`, form: id }, action);
   const drop = remove && h('button', { type: 'button', class: 'btn danger', onclick: () => work(remove) }, 'Delete');
   const work = async (fn, saved) => {
     const had = !problem.hidden;
@@ -251,6 +279,7 @@ export function formDialog(title, content, { action = 'Save', submit, remove, wi
       const r = await fn();
       // A tick when something was saved. Nothing changed gives null, and a delete has nothing left to tick.
       const wait = saved && r !== null && d.open ? drawTick(button) : 0;
+      if (saved) hold(wait + 180); // counted again from here: online the answer can take longer than that
       saving = performance.now() + wait + goneIn();
       d.close(wait);
       if (!saved) shield();

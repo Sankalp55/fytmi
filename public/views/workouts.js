@@ -134,7 +134,7 @@ export default {
         h('section', { class: 'card', 'aria-label': 'No workouts yet' },
           h('p', { class: 'prose' }, 'Your workouts will be here, with the exercises, sets and weights you did. After a few, you’ll see your strength change over time.'),
           goal && h('p', { class: 'muted' }, `Your goal is ${plural(goal.workouts_per_week, 'workout')} a week.`),
-          h('div', { class: 'row' }, add(), h('button', { type: 'button', class: 'btn', onclick: () => ctx.ask('Today I trained ') }, 'Tell the agent instead'))));
+          h('div', { class: 'row' }, add(), h('button', { type: 'button', class: 'btn asks-agent', onclick: () => ctx.ask('Today I trained ') }, 'Tell the agent instead'))));
     }
 
     /** Shows older workouts and moves the focus to the first of them, so the keyboard carries on from there. */

@@ -1,5 +1,5 @@
 // The way in. /login and /signup are one page that swaps its form, so your email stays when you change your mind.
-import { h, logo, field, dateFull } from './lib/ui.js';
+import { h, logo, field, dateFull, online, tellZone, unreachable } from './lib/ui.js';
 import { busy, drawTick, shake, unfold } from './lib/effects.js';
 import { EASE, after, chalk, play, still, thud } from './lib/motion.js';
 import { pullUps } from './lib/lifter.js';
@@ -17,7 +17,7 @@ async function post(path, body) {
   let res;
   try {
     res = await fetch(path, { method: 'POST', headers: { 'x-repbook': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  } catch { throw new Error('Fytmi isn’t running. Start it again, then press the button once more.'); }
+  } catch { throw new Error(unreachable('press the button once more')); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { field: data.field });
 }
@@ -56,7 +56,7 @@ function load(count, { puff = false } = {}) {
 
 /* ---- the form ---- */
 const main = h('main', { id: 'main', class: 'door-main', tabindex: -1 });
-const kept = { name: '', email: '', keep: true }; // goes along when you switch between the two forms
+const kept = { invite: new URLSearchParams(location.hash.slice(1)).get('invite') ?? '', name: '', email: '', keep: true }; // goes along when you switch between the two forms
 let waiting = null; // the log this Mac already has, if nobody has it yet
 let others = false; // someone has an account already, so that log may not be yours
 
@@ -102,6 +102,7 @@ function released(then) { if (pressed) addEventListener('pointerup', () => setTi
 
 function form(joining) {
   const email = box('Email', { type: 'email', name: 'email', value: kept.email, required: true, autocomplete: joining ? 'email' : 'username', autocapitalize: 'none', spellcheck: 'false', inputmode: 'email' });
+  const invite = joining && online && box('Invite code', { name: 'invite', value: kept.invite, required: true, maxlength: 100, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', hint: 'You get it from whoever told you about Fytmi.' });
   const first = joining && box('Name', { name: 'name', value: kept.name, required: true, maxlength: 60, autocomplete: 'given-name' });
   const password = secret('Password', joining ? { autocomplete: 'new-password', hint: 'At least 8 characters.' } : { autocomplete: 'current-password' });
   const keep = joining && waiting && h('input', { type: 'checkbox', name: 'keep', checked: kept.keep, onchange: () => { kept.keep = keep.checked; } });
@@ -109,6 +110,7 @@ function form(joining) {
   const button = h('button', { class: 'btn main-action' }, joining ? 'Create account' : 'Log in');
   /** What each box needs, in the order you see them. */
   const needs = [
+    invite && [invite, 'invite', (v) => (v.trim() ? null : 'Add the invite code.')],
     first && [first, 'name', (v) => (v.trim() ? null : 'Add your name.')],
     [email, 'email', (v) => (!v.trim() ? 'Add your email.' : EMAIL.test(v.trim()) ? null : 'That email doesn’t look right. It should be like name@example.com.')],
     [password, 'password', (v) => (!v ? (joining ? 'Choose a password.' : 'Add your password.') : joining && [...v].length < 8 ? 'Use at least 8 characters.' : null)],
@@ -132,7 +134,7 @@ function form(joining) {
     button.disabled = true;
     busy(button, true);
     try {
-      await post(joining ? '/api/signup' : '/api/login', { ...(first && { name: first.input.value.trim() }), email: email.input.value.trim(), password: password.input.value, ...(keep && { keep: keep.checked }) });
+      await post(joining ? '/api/signup' : '/api/login', { ...(invite && { invite: invite.input.value }), ...(first && { name: first.input.value.trim() }), email: email.input.value.trim(), password: password.input.value, ...(keep && { keep: keep.checked }) });
       password.hide(); // a password that can be read isn't offered to be saved
       drawTick(button);
       load(3, { puff: true });
@@ -144,7 +146,7 @@ function form(joining) {
       busy(button, false);
       const at = needs.find(([, key]) => key === x.field)?.[0];
       if (at) { at.say(x.message, true); at.input.focus(); at.input.select(); } else { problem.textContent = x.message; problem.hidden = false; unfold(problem); button.focus(); }
-      load(Math.max(0, needs.length - 1));
+      load(Math.min(plates.length, needs.length) - 1);
       shake(el);
     }
   };
@@ -158,9 +160,10 @@ function form(joining) {
     keep && h('label', { class: 'door-keep' }, h('b', {}, 'Use the log already on this Mac'), keep, h('small', {}, others ? `It was started on ${dateFull(waiting.since)}, before anyone had an account. Turn this on only if it’s yours.`
       : `It was started on ${dateFull(waiting.since)}. Turn this off to begin with an empty one. Then the next person who signs up can choose it.`)),
     problem, button,
-    !joining && h('details', { class: 'data' }, h('summary', {}, 'Forgot your password?'), h('p', { class: 'muted small' }, 'You can choose a new one on the Mac that Fytmi runs on. Open Terminal in the Fytmi folder and type:', h('code', {}, './fit --password you@example.com'))),
+    !joining && h('details', { class: 'data' }, h('summary', {}, 'Forgot your password?'), online ? h('p', { class: 'muted small' }, 'Ask whoever runs this Fytmi. They can set a new one for you.')
+      : h('p', { class: 'muted small' }, 'You can choose a new one on the Mac that Fytmi runs on. Open Terminal in the Fytmi folder and type:', h('code', {}, './fit --password you@example.com'))),
     h('p', { class: 'door-other' }, joining ? 'Already have an account? ' : 'New here? ', h('a', { href: to(joining ? '/login' : '/signup'), onclick: swap }, joining ? 'Log in' : 'Create an account')));
-  return { el, start: (first || email).input, email: email.input, password: password.input, count };
+  return { el, start: ((kept.invite && first) || invite || first || email).input, email: email.input, password: password.input, count };
 }
 
 const land = (el, delay) => play(el, [{ transform: 'translateY(22px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none' }], { ms: 460, delay, ease: EASE.land });
@@ -180,6 +183,7 @@ addEventListener('popstate', () => show({ swapped: true }));
 // Back to this page after logging in: the server knows who is logged in and sends you on.
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 name.addEventListener('pointerenter', () => pullUps(name));
+tellZone();
 const welcome = await fetch('/api/welcome').then((r) => r.json()).catch(() => ({}));
 waiting = welcome.waiting ?? null;
 others = Boolean(welcome.accounts);
